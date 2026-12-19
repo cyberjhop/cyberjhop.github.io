@@ -30,6 +30,9 @@
 					if (t === "light" || t === "dark") d.setAttribute("data-theme", t);
 					if (localStorage.getItem("sidebar") === "collapsed") d.classList.add("sidebar-collapsed");
 				} catch (e) {}
+				// The overview is a landing page without the app shell; avoid a sidebar flash on first paint.
+				var h = location.hash.replace(/^#\/?/, "").split("/")[0];
+				if (h === "" || h === "overview" || h === "home") d.classList.add("is-landing");
 				var w = window.innerWidth;
 				if (w >= 768 && (w < 1024 || d.classList.contains("sidebar-collapsed"))) d.classList.add("is-rail");
 			})();
@@ -197,8 +200,8 @@
 					<section class="view" id="overview" data-view="overview" data-group="" data-title="Overview" aria-labelledby="h-overview">
 						<header class="view-head">
 							<div>
-								<h1 id="h-overview">Overview</h1>
-								<p class="view-sub">Full Stack Developer, Graphic Designer &amp; Video Editor. This page sums up the work, the stack and whether I'm available.</p>
+								<h1 id="h-overview">Jhop — Full Stack Developer, Graphic Designer &amp; Video Editor</h1>
+								<p class="view-sub">One creative partner for your website, ads and video. Available for freelance work.</p>
 							</div>
 						</header>
 						<div class="view-body" data-render="overview"></div>

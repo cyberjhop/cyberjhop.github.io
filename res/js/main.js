@@ -260,6 +260,7 @@
 		const view = $(`[data-view="${route}"]`);
 
 		if (route !== currentRoute) {
+			root.classList.toggle("is-landing", route === "overview");
 			$$("[data-view]").forEach((v) => v.classList.toggle("is-active", v === view));
 			$$(".nav-item[data-route]").forEach((a) => {
 				const on = a.getAttribute("data-route") === route;
@@ -277,6 +278,8 @@
 			if (!rendered[route] && renderers[route]) {
 				renderers[route]($("[data-render]", view));
 				rendered[route] = true;
+				countUpIn(view);
+				revealIn(view);
 			}
 			if (route !== "projects") closeDrawer(true);
 			window.scrollTo(0, 0);
@@ -475,116 +478,523 @@
 			.join("")}</ul>`;
 	}
 
-	// ===== 6. VIEWS =====
+	// ===== 5b. MOTION =====
+	// All motion is skipped under prefers-reduced-motion; final content is always in the DOM.
 
-	// ----- Overview -----
-	renderers.overview = (el) => {
-		const p = D.profile;
-		const disciplines = new Set(D.projects.map((x) => x.discipline)).size;
-		const exp = D.stats.find((s) => /year/i.test(s.label));
-		const kpis = [
-			{ href: "#media", label: "Portfolio pieces", value: D.media.length, sub: "graphics, videos & reel clips", ic: "film" },
-			{ href: "#projects", label: "Featured projects", value: D.projects.length, sub: `across ${disciplines} disciplines`, ic: "folder" },
-			{ href: "#skills", label: "Tools in stack", value: D.tools.length, sub: `in ${D.toolGroups.length} categories`, ic: "cpu" },
-			{ href: "#experience", label: "Experience", value: exp ? `${exp.value} yrs` : "—", sub: `career since ${careerStart}`, ic: "briefcase" },
-		];
+	// Hero line: swap phrases on a timer, only while the overview is showing and the tab is visible.
+	function startRotator(node, lines) {
+		if (!node || lines.length < 2 || reducedMotion.matches) return;
+		let i = 0;
+		setInterval(() => {
+			if (document.hidden || currentRoute !== "overview") return;
+			node.classList.add("is-out");
+			setTimeout(() => {
+				i = (i + 1) % lines.length;
+				node.textContent = lines[i];
+				node.classList.remove("is-out");
+			}, 260);
+		}, 3200);
+	}
 
-		el.innerHTML = `
-			<div class="dash-grid">
-				<article class="card profile-card span-8">
-					<img class="profile-photo" src="${esc(p.photo)}" alt="Portrait of ${esc(p.fullName)}" width="96" height="96" />
-					<div class="profile-body">
-						<p class="eyebrow">${esc(p.headline)}</p>
-						<h2 class="profile-name">${esc(p.fullName)} <span class="muted">· ${esc(p.name)}</span></h2>
-						<p class="profile-tagline">${esc(p.tagline)}</p>
-						<ul class="role-list">${p.roles.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
-						<div class="btn-row">
-							<a class="btn btn-primary" href="#contact">${icon("send")}Start a project</a>
-							<a class="btn btn-secondary" href="#projects">View my work</a>
+	// Count whole-number stats up from 0 the first time they scroll into view.
+	const COUNT_RE = /^(\d+)(\+?(?: yrs)?)$/;
+	function countUpIn(view) {
+		if (reducedMotion.matches || !("IntersectionObserver" in window)) return;
+		const targets = $$(".kpi-value, .stat-value", view)
+			.map((n) => ({ n, m: COUNT_RE.exec(n.textContent.trim()) }))
+			.filter((t) => t.m);
+		if (!targets.length) return;
+		const io = new IntersectionObserver((entries) => {
+			entries.forEach((e) => {
+				if (!e.isIntersecting) return;
+				io.unobserve(e.target);
+				const t = targets.find((x) => x.n === e.target);
+				const end = Number(t.m[1]);
+				const start = performance.now();
+				const dur = 900;
+				const tick = (now) => {
+					const k = Math.min((now - start) / dur, 1);
+					const eased = 1 - Math.pow(1 - k, 3);
+					t.n.textContent = `${Math.round(end * eased)}${t.m[2]}`;
+					if (k < 1) requestAnimationFrame(tick);
+				};
+				requestAnimationFrame(tick);
+			});
+		});
+		targets.forEach((t) => {
+			t.n.textContent = `0${t.m[2]}`;
+			io.observe(t.n);
+		});
+	}
+
+	// Fade/slide cards in as they enter the viewport, staggered within each row of siblings.
+	function revealIn(view) {
+		if (reducedMotion.matches || !("IntersectionObserver" in window)) return;
+		const cards = $$(".view-body .card, .view-body .section-head, .view-body .lp-head, .view-body .lp-work-card", view);
+		if (!cards.length) return;
+		const io = new IntersectionObserver(
+			(entries) => {
+				entries.forEach((e) => {
+					if (!e.isIntersecting) return;
+					e.target.classList.add("in");
+					io.unobserve(e.target);
+				});
+			},
+			{ rootMargin: "0px 0px -6% 0px", threshold: 0.05 }
+		);
+		cards.forEach((c, i) => {
+			c.setAttribute("data-reveal", "");
+			c.style.setProperty("--i", String(i % 4));
+			io.observe(c);
+		});
+	}
+
+	// Landing extras: scroll progress, nav scrollspy, mobile sticky CTA, magnetic buttons.
+	function bindLandingFx(el) {
+		const bar = $(".lp-progress", el);
+		let queued = false;
+		const update = () => {
+			queued = false;
+			if (!bar || !root.classList.contains("is-landing")) return;
+			const max = document.documentElement.scrollHeight - window.innerHeight;
+			bar.style.transform = `scaleX(${max > 0 ? Math.min(window.scrollY / max, 1) : 0})`;
+		};
+		window.addEventListener(
+			"scroll",
+			() => {
+				if (!queued) {
+					queued = true;
+					requestAnimationFrame(update);
+				}
+			},
+			{ passive: true }
+		);
+		window.addEventListener("resize", update);
+		update();
+
+		if ("IntersectionObserver" in window) {
+			// Scrollspy: highlight the nav link whose section crosses the middle of the viewport.
+			const links = $$(".lp-links a", el);
+			const spy = new IntersectionObserver(
+				(entries) => {
+					entries.forEach((e) => {
+						if (!e.isIntersecting) return;
+						links.forEach((a) => {
+							const on = a.getAttribute("data-scroll") === e.target.id;
+							a.classList.toggle("is-active", on);
+							on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+						});
+					});
+				},
+				{ rootMargin: "-45% 0px -50% 0px" }
+			);
+			$$(".lp-hero, .lp-section", el).forEach((sec) => sec.id && spy.observe(sec));
+
+			// Mobile sticky CTA: show once the hero is gone, hide again at the contact section.
+			const cta = $(".lp-sticky-cta", el);
+			const seen = { hero: true, contact: false };
+			const sync = () => cta.classList.toggle("is-on", !seen.hero && !seen.contact);
+			const watch = (target, key) => {
+				if (!target) return;
+				new IntersectionObserver((entries) => {
+					seen[key] = entries[0].isIntersecting;
+					sync();
+				}).observe(target);
+			};
+			watch($("#lp-top", el), "hero");
+			watch($("#lp-contact", el), "contact");
+		}
+
+		// Hero reels: load only after the page has settled, never on data-saver or slow links,
+		// and play only while on screen. Otherwise the posters stay.
+		const reels = $$("[data-hero-reel]", el);
+		const conn = navigator.connection || {};
+		const slow = conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || "");
+		if (reels.length && !reducedMotion.matches && !slow && "IntersectionObserver" in window) {
+			const io = new IntersectionObserver((entries) => {
+				entries.forEach((e) => (e.isIntersecting && !document.hidden ? e.target.play().catch(() => {}) : e.target.pause()));
+			});
+			const start = () =>
+				reels.forEach((v) => {
+					v.preload = "auto";
+					io.observe(v);
+				});
+			document.readyState === "complete" ? start() : window.addEventListener("load", start, { once: true });
+			document.addEventListener("visibilitychange", () => document.hidden && reels.forEach((v) => v.pause()));
+		}
+
+		if (!reducedMotion.matches) {
+			$$("[data-magnet]", el).forEach((b) => {
+				b.addEventListener("pointermove", (e) => {
+					if (e.pointerType !== "mouse") return;
+					const r = b.getBoundingClientRect();
+					const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
+					const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
+					b.style.transform = `translate(${(dx * 10).toFixed(1)}px, ${(dy * 8).toFixed(1)}px)`;
+				});
+				b.addEventListener("pointerleave", () => {
+					b.style.transform = "";
+				});
+			});
+		}
+	}
+
+	// "Plan your project": chips build a draft message that is dropped into the contact form.
+	function bindBrief(el) {
+		const box = $("[data-brief]", el);
+		if (!box) return;
+		const picks = new Set();
+		let when = "";
+		const preview = $("[data-brief-preview]", box);
+		const apply = $("[data-brief-apply]", box);
+		const hint = $("[data-brief-hint]", box);
+
+		const compose = () => {
+			const list = [...picks];
+			const lines = ["Hi Jhop,", "", list.length ? `I'm interested in: ${list.join(", ")}.` : "I'd like to talk about a project."];
+			if (when) lines.push(`Timeline: ${when}.`);
+			lines.push("", "A bit about my project: ");
+			return { subject: list.length ? `Project inquiry: ${list.join(", ")}` : "Project inquiry", message: lines.join("\n") };
+		};
+		const refresh = () => {
+			preview.textContent = compose().message.trim();
+			apply.disabled = picks.size === 0;
+			hint.hidden = picks.size > 0;
+		};
+
+		box.addEventListener("click", (e) => {
+			const chip = e.target.closest("[data-service]");
+			if (!chip) return;
+			const name = chip.getAttribute("data-service");
+			picks.has(name) ? picks.delete(name) : picks.add(name);
+			chip.setAttribute("aria-pressed", String(picks.has(name)));
+			refresh();
+		});
+		box.addEventListener("change", (e) => {
+			if (e.target.name === "brief-when") {
+				when = e.target.value;
+				refresh();
+			}
+		});
+		apply.addEventListener("click", () => {
+			const c = compose();
+			const subject = $("#lp-subject", el);
+			const message = $("#lp-message", el);
+			subject.value = c.subject;
+			message.value = c.message;
+			$("#lp-contact", el).scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+			message.focus({ preventScroll: true });
+			message.setSelectionRange(message.value.length, message.value.length);
+			toast("Draft added to the form. Finish it and hit send.");
+		});
+		refresh();
+	}
+
+	// Spotlight that follows the mouse across service, value and process cards.
+	document.addEventListener("pointermove", (e) => {
+		if (e.pointerType !== "mouse") return;
+		const c = e.target.closest && e.target.closest(".lp-section .tile, .lp-section .step");
+		if (!c) return;
+		const r = c.getBoundingClientRect();
+		c.style.setProperty("--mx", `${e.clientX - r.left}px`);
+		c.style.setProperty("--my", `${e.clientY - r.top}px`);
+	});
+
+	// Hero collage drifts with the pointer (fine pointers, motion allowed).
+	document.addEventListener("pointermove", (e) => {
+		if (e.pointerType !== "mouse" || reducedMotion.matches) return;
+		const hero = e.target.closest && e.target.closest(".lp-hero");
+		if (!hero) return;
+		const r = hero.getBoundingClientRect();
+		hero.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
+		hero.style.setProperty("--py", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
+	});
+
+	// In-page scrolling for the landing page. Hash links stay reserved for routes, so these are data-scroll.
+	document.addEventListener("click", (e) => {
+		const a = e.target.closest("[data-scroll]");
+		if (a) {
+			e.preventDefault();
+			const id = a.getAttribute("data-scroll");
+			const behavior = reducedMotion.matches ? "auto" : "smooth";
+			if (id === "lp-top") window.scrollTo({ top: 0, behavior });
+			else document.getElementById(id)?.scrollIntoView({ behavior, block: "start" });
+			return;
+		}
+		if (e.target.closest("[data-open-search]")) openPalette();
+		if (e.target.closest("[data-toggle-theme]")) toggleTheme();
+	});
+
+	// ===== 5c. CONTACT FORM (shared by the Contact view and the landing page) =====
+	// `k` is an id prefix so both copies can live in the DOM at once.
+	function contactFormCard(p, k) {
+		return `
+			<article class="card form-card">
+				${cardHead("Send a message")}
+				<form class="contact-form" id="${k}Form" novalidate>
+					<div class="form-row">
+						<div class="field">
+							<label for="${k}-name">Name</label>
+							<input type="text" id="${k}-name" name="name" placeholder="Your name" autocomplete="name" required aria-describedby="${k}-err-name" />
+							<p class="field-error" id="${k}-err-name"></p>
+						</div>
+						<div class="field">
+							<label for="${k}-email">Email</label>
+							<input type="email" id="${k}-email" name="email" placeholder="your@email.com" autocomplete="email" required aria-describedby="${k}-err-email" />
+							<p class="field-error" id="${k}-err-email"></p>
 						</div>
 					</div>
-				</article>
-
-				<article class="card status-card span-4">
-					${cardHead("Availability")}
-					<p class="status-line"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)}</p>
-					<p class="muted small">${esc(p.responseTime)}</p>
-					<ul class="kv-list">
-						<li>${icon("pin")}<span>${esc(p.location)}</span></li>
-						<li>${icon("mail")}<a href="mailto:${esc(p.email)}">${esc(p.email)}</a><button class="icon-btn icon-btn-sm" data-copy-email aria-label="Copy email address">${icon("copy", "icon-sm")}</button></li>
-						<li>${icon("phone")}<a href="${esc(p.phoneHref)}">${esc(p.phone)}</a></li>
-					</ul>
-					<div class="status-foot">
-						<ul class="icon-row" aria-label="Social profiles">
-							${D.socials.map((s) => `<li><a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.label)}">${icon(SOCIAL_ICON[s.id])}</a></li>`).join("")}
-							${D.channels.map((c) => `<li><a class="icon-btn" href="${esc(c.url)}" target="_blank" rel="noopener" aria-label="YouTube: ${esc(c.name)}">${icon("youtube")}</a></li>`).join("")}
-						</ul>
-						<a class="btn btn-secondary btn-sm" href="${esc(p.resume)}" download>${icon("download")}Resume</a>
+					<div class="field">
+						<label for="${k}-subject">Subject</label>
+						<input type="text" id="${k}-subject" name="subject" placeholder="Project inquiry" required aria-describedby="${k}-err-subject" />
+						<p class="field-error" id="${k}-err-subject"></p>
 					</div>
-				</article>
+					<div class="field">
+						<label for="${k}-message">Message</label>
+						<textarea id="${k}-message" name="message" rows="6" placeholder="Tell me about your project..." required aria-describedby="${k}-err-message"></textarea>
+						<p class="field-error" id="${k}-err-message"></p>
+					</div>
+					<div class="form-foot">
+						<button type="submit" class="btn btn-primary">${icon("send")}Send message</button>
+						<p class="muted small">${esc(p.responseTime)} Opens your email app.</p>
+					</div>
+				</form>
+			</article>`;
+	}
 
-				<ul class="kpi-row span-12" aria-label="Portfolio at a glance">
-					${kpis
-						.map(
-							(k) => `
-						<li><a class="card kpi" href="${k.href}">
-							<span class="kpi-label">${icon(k.ic, "icon-sm")}${esc(k.label)}</span>
-							<span class="kpi-value">${esc(k.value)}</span>
-							<span class="kpi-sub">${esc(k.sub)}</span>
-						</a></li>`
-						)
-						.join("")}
-				</ul>
+	// Mailto fallback — GitHub Pages has no backend.
+	function bindContactForm(form, p) {
+		const messages = {
+			valueMissing: "This field is required.",
+			typeMismatch: "Enter a valid email address.",
+		};
+		const validate = (input) => {
+			const err = $(`#${input.getAttribute("aria-describedby")}`);
+			const v = input.validity;
+			const msg = v.valid ? "" : v.valueMissing ? messages.valueMissing : messages.typeMismatch;
+			err.textContent = msg;
+			input.setAttribute("aria-invalid", String(!!msg));
+			return !msg;
+		};
+		$$("input, textarea", form).forEach((i) => i.addEventListener("blur", () => i.value && validate(i)));
+		form.addEventListener("submit", (e) => {
+			e.preventDefault();
+			const fields = $$("input, textarea", form);
+			const invalid = fields.filter((f) => !validate(f));
+			if (invalid.length) {
+				invalid[0].focus();
+				return;
+			}
+			const [name, email, subject, message] = fields.map((f) => f.value);
+			const body = `Name: ${name}\nEmail: ${email}\n\n${message}`;
+			window.location.href = `mailto:${p.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+		});
+	}
 
-				<article class="card span-6">
-					${cardHead("Creative library by category", cardLink("#media", "Open library"))}
-					<p class="card-sub">${plural(D.media.length, "piece")} in the library. Pick a bar to filter.</p>
-					${categoryChart()}
-				</article>
+	// ===== 6. VIEWS =====
 
-				<article class="card span-6">
-					${cardHead("Format mix", cardLink("#media", "Browse"))}
-					<p class="card-sub">How the graphic and video work splits by format.</p>
-					<div class="mix-stack">${formatMix("graphic")}${formatMix("video")}</div>
-				</article>
+	// ----- Overview (landing page) -----
+	// One scrolling pitch: hero → tools → work → services → process → why me → proof → contact.
+	renderers.overview = (el) => {
+		const p = D.profile;
+		const heroLines = p.heroLines || [];
+		const featured = D.projects.slice(0, 6);
+		// Headline with the key phrase picked out in the accent gradient.
+		const titleText = esc(p.heroTitle || p.tagline);
+		const accentText = p.heroAccent ? esc(p.heroAccent) : "";
+		const titleHtml = accentText && titleText.includes(accentText) ? titleText.replace(accentText, `<span class="lp-grad">${accentText}</span>`) : titleText;
+		// Hero collage prefers local media: Drive thumbnails can fail to load.
+		const collage = D.projects.filter((x) => x.media.kind !== "drive").slice(0, 3);
+		const navLinks = [
+			["lp-work", "Work"],
+			["lp-services", "Services"],
+			["lp-process", "Process"],
+			["lp-contact", "Contact"],
+		];
+		const toolItems = D.tools.map((t) => `<li class="mq-item"><span class="mq-ico" aria-hidden="true">${t.icon}</span>${esc(t.name)}</li>`).join("");
+		const head = (id, eyebrow, title, sub) =>
+			`<header class="lp-head"><p class="eyebrow">${esc(eyebrow)}</p><h2 id="${id}">${esc(title)}</h2>${sub ? `<p class="lp-head-sub">${esc(sub)}</p>` : ""}</header>`;
 
-				<article class="card span-12">
-					${cardHead("Career timeline", cardLink("#experience", "Full history"))}
-					${timelineChart()}
-				</article>
+		el.innerHTML = `
+			<header class="lp-nav">
+				<span class="lp-progress" aria-hidden="true"></span>
+				<div class="lp-wrap lp-nav-in">
+					<a class="brand" href="#overview" data-scroll="lp-top" aria-label="Jhop — back to top">
+						<span class="brand-mark" aria-hidden="true">J</span>
+						<span class="brand-text"><strong>Jhop</strong></span>
+					</a>
+					<nav class="lp-links" aria-label="Page sections">
+						${navLinks.map(([id, label]) => `<a href="#overview" data-scroll="${id}">${label}</a>`).join("")}
+					</nav>
+					<div class="lp-nav-actions">
+						<button class="icon-btn" data-open-search aria-label="Search the portfolio">${icon("search")}</button>
+						<button class="icon-btn" data-toggle-theme aria-label="Toggle light or dark theme">
+							<svg class="icon theme-icon-dark" aria-hidden="true"><use href="#i-sun"></use></svg>
+							<svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-moon"></use></svg>
+						</button>
+						<a class="btn btn-primary btn-sm" href="#overview" data-scroll="lp-contact" data-magnet>${icon("zap")}<span>Hire me</span></a>
+					</div>
+				</div>
+			</header>
 
-				<article class="card span-7">
-					${cardHead("Featured work", cardLink("#projects", "All projects"))}
-					<ul class="row-list">
-						${D.projects
-							.slice(0, 4)
+			<section class="lp-hero" id="lp-top" aria-label="Introduction">
+				<div class="lp-wrap lp-hero-grid">
+					<div class="lp-hero-copy">
+						<p class="lp-pill"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)}</p>
+						<p class="lp-title">${titleHtml}</p>
+						${heroLines.length ? `<p class="hero-line lp-rotate" aria-hidden="true">I <span class="rotator" data-rotator>${esc(heroLines[0])}</span></p>` : ""}
+						${heroLines.length ? "" : `<p class="lp-sub">${esc(p.tagline)}</p>`}
+						<div class="btn-row lp-cta-row">
+							<a class="btn btn-primary btn-lg" href="#overview" data-scroll="lp-contact" data-magnet>${icon("send")}Start a project</a>
+							<a class="lp-text-link" href="#overview" data-scroll="lp-work">See my work${icon("arrow-right", "icon-sm")}</a>
+						</div>
+						<p class="muted small lp-reply">${esc(p.responseTime)}</p>
+						<ul class="lp-stats" aria-label="At a glance">
+							${D.stats.map((s) => `<li><span class="lp-stat-value stat-value">${esc(s.value)}</span><span class="lp-stat-label">${esc(s.label)}</span></li>`).join("")}
+						</ul>
+					</div>
+					<div class="lp-hero-art" aria-hidden="true">
+						${(p.heroReels && p.heroReels.length
+							? p.heroReels.slice(0, 3).map((r, i) => `<span class="lp-shot lp-shot-${i + 1}"><video src="${esc(r.src)}" poster="${esc(r.poster)}" muted loop playsinline preload="none" data-hero-reel></video></span>`)
+							: collage.map((x, i) => `<span class="lp-shot lp-shot-${i + 1}">${thumb({ ...x.media, title: "" })}</span>`)
+						).join("")}
+						${["dev", "design", "video"].map((d, i) => `<span class="lp-chip lp-chip-${i + 1}">${badge(d)}</span>`).join("")}
+					</div>
+				</div>
+			</section>
+
+			<section class="lp-marquee" aria-label="Tools I work with">
+				<ul class="lp-marquee-track">${toolItems}</ul>
+				<ul class="lp-marquee-track" aria-hidden="true">${toolItems}</ul>
+			</section>
+
+			<section class="lp-section" id="lp-work" aria-labelledby="lp-h-work">
+				<div class="lp-wrap">
+					${head("lp-h-work", "Selected work", "Recent projects", "A few pieces across web, design and video. Hover a card to preview it, or open it for the full story.")}
+					<ul class="lp-work-grid">
+						${featured
 							.map(
 								(x) => `
-							<li><a class="row-item" href="#projects/${x.id}">
-								<span class="row-thumb">${thumb({ ...x.media, title: "" })}</span>
-								<span class="row-text"><strong>${esc(x.title)}</strong><small>${esc(x.type)}</small></span>
-								${badge(x.discipline)}
+							<li><a class="lp-work-card" href="#projects/${x.id}" data-hover-wrap>
+								<span class="lp-work-media">${thumb({ ...x.media, title: "" }, { hoverPlay: true })}</span>
+								<span class="lp-work-body">
+									${badge(x.discipline)}
+									<strong>${esc(x.title)}</strong>
+									<small>${esc(x.type)}</small>
+								</span>
 							</a></li>`
 							)
 							.join("")}
 					</ul>
-				</article>
+					<div class="btn-row lp-more">
+						<a class="btn btn-secondary" href="#projects">All projects${icon("arrow-right", "icon-sm")}</a>
+						<a class="btn btn-secondary" href="#media">Browse the library (${D.media.length} pieces)${icon("arrow-right", "icon-sm")}</a>
+					</div>
+				</div>
+			</section>
 
-				<article class="card span-5">
-					${cardHead("Skill groups", cardLink("#skills", "Stack"))}
-					<ul class="skill-summary">
-						${D.skillGroups
+			<section class="lp-section lp-alt" id="lp-services" aria-labelledby="lp-h-services">
+				<div class="lp-wrap">
+					${head("lp-h-services", "Services", "What I can take off your plate", "One person for the website, the ads and the video, so nothing gets lost between freelancers.")}
+					<ul class="tile-grid lp-bento">
+						${D.services
 							.map(
-								(g) => `
-							<li>
-								<div class="skill-summary-head">${icon(g.icon)}<strong>${esc(g.name)}</strong><span class="muted small">${plural(g.tags.length, "skill")}</span></div>
-								${skillMeter(g)}
-							</li>`
+								(s) =>
+									`<li class="card tile">${
+										s.preview
+											? `<span class="tile-shot"><span class="tile-shot-bar" aria-hidden="true"><i></i><i></i><i></i></span><img src="${esc(s.preview.src)}" alt="${esc(s.preview.alt)}" loading="lazy" decoding="async" /></span>`
+											: ""
+									}<span class="tile-icon">${icon(s.icon)}</span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p>${chips(s.tags, "chips-sm")}</li>`
 							)
 							.join("")}
 					</ul>
-				</article>
-			</div>`;
+				</div>
+			</section>
+
+			<section class="lp-section" id="lp-process" aria-labelledby="lp-h-process">
+				<div class="lp-wrap">
+					${head("lp-h-process", "Process", "How we'll work together", "A simple, transparent path from first message to final delivery.")}
+					<ol class="stepper">
+						${D.process.map((s, i) => `<li class="card step"><span class="step-num">${String(i + 1).padStart(2, "0")}</span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p></li>`).join("")}
+					</ol>
+				</div>
+			</section>
+
+			<section class="lp-section lp-alt" aria-labelledby="lp-h-why">
+				<div class="lp-wrap">
+					${head("lp-h-why", "Why work with me", "One collaborator, end to end", p.outro)}
+					<ul class="tile-grid">
+						${D.values.map((v) => `<li class="card tile"><span class="tile-icon">${icon(v.icon)}</span><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p></li>`).join("")}
+					</ul>
+				</div>
+			</section>
+
+			<section class="lp-section" aria-labelledby="lp-h-proof">
+				<div class="lp-wrap">
+					${head("lp-h-proof", "The library", `${D.media.length} pieces and counting`, "Graphics, videos and reel clips I've made. Pick a bar to filter the library.")}
+					<div class="lp-proof">
+						<article class="card">${cardHead("By category", cardLink("#media", "Open library"))}${categoryChart()}</article>
+						<article class="card">${cardHead("By format", cardLink("#media", "Browse"))}<div class="mix-stack">${formatMix("graphic")}${formatMix("video")}</div></article>
+					</div>
+				</div>
+			</section>
+
+			<section class="lp-section lp-alt" id="lp-brief" aria-labelledby="lp-h-brief">
+				<div class="lp-wrap">
+					${head("lp-h-brief", "Plan your project", "Tell me what you need in 30 seconds", "Pick what applies and I'll draft your message. You can edit it before sending.")}
+					<div class="card lp-brief" data-brief>
+						<div class="lp-brief-pick">
+							<fieldset class="brief-group">
+								<legend>What do you need?</legend>
+								<div class="brief-chips">
+									${D.services.map((x) => `<button type="button" class="brief-chip" data-service="${esc(x.title)}" aria-pressed="false">${icon(x.icon, "icon-sm")}${esc(x.title)}</button>`).join("")}
+								</div>
+							</fieldset>
+							<fieldset class="brief-group">
+								<legend>When do you need it?</legend>
+								<div class="brief-chips">
+									${["As soon as possible", "Within a month", "I'm flexible"].map((t) => `<label class="brief-chip"><input type="radio" name="brief-when" value="${esc(t)}" class="sr-only" />${esc(t)}</label>`).join("")}
+								</div>
+							</fieldset>
+						</div>
+						<div class="brief-draft">
+							<p class="eyebrow">Your draft</p>
+							<p class="brief-text" data-brief-preview aria-live="polite"></p>
+							<button type="button" class="btn btn-primary" data-brief-apply disabled>${icon("send")}Use this in the form</button>
+							<p class="muted small" data-brief-hint>Pick at least one service to continue.</p>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section class="lp-section lp-contact" id="lp-contact" aria-labelledby="lp-h-contact">
+				<div class="lp-wrap lp-contact-grid">
+					<div class="lp-contact-copy">
+						<p class="eyebrow">Contact</p>
+						<h2 id="lp-h-contact">Ready to start your project?</h2>
+						<p class="lead">I'm available for freelance work and exciting new projects. Tell me what you need and I'll get back to you.</p>
+						<p class="status-line"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)} · ${esc(p.responseTime)}</p>
+						<ul class="kv-list">
+							<li>${icon("mail")}<a href="mailto:${esc(p.email)}">${esc(p.email)}</a><button class="icon-btn icon-btn-sm" data-copy-email aria-label="Copy email address">${icon("copy", "icon-sm")}</button></li>
+							<li>${icon("phone")}<a href="${esc(p.phoneHref)}">${esc(p.phone)}</a></li>
+							<li>${icon("pin")}<span>${esc(p.location)}</span></li>
+						</ul>
+						<ul class="icon-row" aria-label="Social profiles">
+							${D.socials.map((s) => `<li><a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.label)}">${icon(SOCIAL_ICON[s.id])}</a></li>`).join("")}
+						</ul>
+						<p class="lp-more-links small">More about me: <a href="#about">About</a> · <a href="#experience">Experience</a> · <a href="#skills">Skills &amp; tools</a> · <a href="${esc(p.resume)}" download>Resume (PDF)</a></p>
+					</div>
+					${contactFormCard(p, "lp")}
+				</div>
+			</section>
+
+			<a class="btn btn-primary btn-lg lp-sticky-cta" href="#overview" data-scroll="lp-contact">${icon("send")}Start a project</a>`;
+
+		bindContactForm($("form", el), p);
+		bindHoverPlay(el);
+		startRotator($("[data-rotator]", el), heroLines);
+		bindLandingFx(el);
+		bindBrief(el);
 	};
 
 	// ----- About -----
@@ -1038,37 +1448,7 @@
 					</article>
 				</div>
 
-				<article class="card form-card">
-					${cardHead("Send a message")}
-					<form class="contact-form" id="contactForm" novalidate>
-						<div class="form-row">
-							<div class="field">
-								<label for="contact-name">Name</label>
-								<input type="text" id="contact-name" name="name" placeholder="Your name" autocomplete="name" required aria-describedby="err-name" />
-								<p class="field-error" id="err-name"></p>
-							</div>
-							<div class="field">
-								<label for="contact-email">Email</label>
-								<input type="email" id="contact-email" name="email" placeholder="your@email.com" autocomplete="email" required aria-describedby="err-email" />
-								<p class="field-error" id="err-email"></p>
-							</div>
-						</div>
-						<div class="field">
-							<label for="contact-subject">Subject</label>
-							<input type="text" id="contact-subject" name="subject" placeholder="Project inquiry" required aria-describedby="err-subject" />
-							<p class="field-error" id="err-subject"></p>
-						</div>
-						<div class="field">
-							<label for="contact-message">Message</label>
-							<textarea id="contact-message" name="message" rows="6" placeholder="Tell me about your project..." required aria-describedby="err-message"></textarea>
-							<p class="field-error" id="err-message"></p>
-						</div>
-						<div class="form-foot">
-							<button type="submit" class="btn btn-primary">${icon("send")}Send message</button>
-							<p class="muted small">${esc(p.responseTime)} Opens your email app.</p>
-						</div>
-					</form>
-				</article>
+				${contactFormCard(p, "contact")}
 			</div>
 
 			<aside class="card cta-card cta-card-accent">
@@ -1079,33 +1459,7 @@
 				</div>
 			</aside>`;
 
-		// Contact form: mailto fallback — GitHub Pages has no backend.
-		const form = $("#contactForm", el);
-		const messages = {
-			valueMissing: "This field is required.",
-			typeMismatch: "Enter a valid email address.",
-		};
-		const validate = (input) => {
-			const err = $(`#${input.getAttribute("aria-describedby")}`);
-			const v = input.validity;
-			const msg = v.valid ? "" : v.valueMissing ? messages.valueMissing : messages.typeMismatch;
-			err.textContent = msg;
-			input.setAttribute("aria-invalid", String(!!msg));
-			return !msg;
-		};
-		$$("input, textarea", form).forEach((i) => i.addEventListener("blur", () => i.value && validate(i)));
-		form.addEventListener("submit", (e) => {
-			e.preventDefault();
-			const fields = $$("input, textarea", form);
-			const invalid = fields.filter((f) => !validate(f));
-			if (invalid.length) {
-				invalid[0].focus();
-				return;
-			}
-			const [name, email, subject, message] = fields.map((f) => f.value);
-			const body = `Name: ${name}\nEmail: ${email}\n\n${message}`;
-			window.location.href = `mailto:${p.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-		});
+		bindContactForm($("form", el), p);
 	};
 
 	document.addEventListener("click", (e) => {
