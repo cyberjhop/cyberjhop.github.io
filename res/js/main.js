@@ -607,16 +607,16 @@
 		if (!reel) return;
 		const T = Number(reel.getAttribute("data-duration"));
 		const clips = $$("[data-clip]", reel).sort((a, b) => Number(a.getAttribute("data-clip")) - Number(b.getAttribute("data-clip")));
-		const layers = $$("[data-layer]", reel);
 		const head = $("[data-playhead]", reel);
 		const flag = $("[data-flag]", reel);
 		const ruler = $("[data-ruler]", reel);
-		const code = $("[data-mon-code]", reel);
-		const monTrack = $("[data-mon-track]", reel);
-		const monTitle = $("[data-mon-title]", reel);
-		const monLink = $("[data-mon-link]", reel);
 		const starts = clips.map((b) => Number(b.getAttribute("data-start")));
-		const order = starts.map((_, i) => i).sort((a, b) => starts[a] - starts[b]);
+		// One monitor per track: it shows the latest clip of that track the playhead has reached.
+		const mons = $$("[data-mon]", reel).map((node) => {
+			const id = node.getAttribute("data-mon");
+			const idx = clips.map((b, i) => i).filter((i) => clips[i].closest("[data-track]").getAttribute("data-track") === id).sort((a, b) => starts[a] - starts[b]);
+			return { node, idx, active: -1, title: $("[data-mon-title]", node), link: $("[data-mon-link]", node), layers: $$("[data-layer]", node) };
+		});
 
 		const conn = navigator.connection || {};
 		const slow = conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || "");
@@ -624,49 +624,48 @@
 		const canPlayVideo = motion && !slow;
 
 		let t = 0;
-		let active = -1;
 		let holdUntil = 0;
 		let visible = true;
 		let last = performance.now();
 		const hold = (ms) => (holdUntil = performance.now() + ms);
 
-		const activeAt = (time) => order.reduce((a, i) => (starts[i] <= time ? i : a), order[0]);
-		const stamp = (s, frames) => {
-			const sec = Math.floor(s);
-			const base = `00:${String(sec).padStart(2, "0")}`;
-			return frames ? `${base}:${String(Math.floor((s - sec) * 25)).padStart(2, "0")}` : base;
-		};
+		const stamp = (s) => `00:${String(Math.floor(s)).padStart(2, "0")}`;
 		const syncVideo = () => {
-			layers.forEach((l, i) => {
-				if (l.tagName !== "VIDEO") return;
-				if (i === active && canPlayVideo && visible && !document.hidden) {
-					l.preload = "auto";
-					l.play().catch(() => {});
-				} else l.pause();
-			});
+			mons.forEach((mo) =>
+				mo.layers.forEach((l) => {
+					if (l.tagName !== "VIDEO") return;
+					if (Number(l.getAttribute("data-layer")) === mo.active && canPlayVideo && visible && !document.hidden) {
+						l.preload = "auto";
+						l.play().catch(() => {});
+					} else l.pause();
+				})
+			);
 		};
-		const show = (i) => {
-			if (i === active) return;
-			active = i;
-			clips.forEach((b, j) => b.classList.toggle("is-active", j === i));
-			layers.forEach((l, j) => l.classList.toggle("is-on", j === i));
-			const b = clips[i];
-			monTrack.textContent = b.getAttribute("data-track-label");
-			monTrack.setAttribute("data-track", b.closest("[data-track]").getAttribute("data-track"));
-			monTitle.textContent = b.getAttribute("data-title");
-			monLink.setAttribute("href", b.getAttribute("data-href"));
+		const update = () => {
+			let changed = false;
+			mons.forEach((mo) => {
+				const i = mo.idx.reduce((a, j) => (starts[j] <= t ? j : a), mo.idx[0]);
+				if (i === mo.active) return;
+				mo.active = i;
+				changed = true;
+				mo.layers.forEach((l) => l.classList.toggle("is-on", Number(l.getAttribute("data-layer")) === i));
+				mo.title.textContent = clips[i].getAttribute("data-title");
+				mo.link.setAttribute("href", clips[i].getAttribute("data-href"));
+			});
+			if (!changed) return;
+			const on = new Set(mons.map((mo) => mo.active));
+			clips.forEach((b, i) => b.classList.toggle("is-active", on.has(i)));
 			syncVideo();
 		};
 		const render = () => {
 			head.style.setProperty("--p", (t / T).toFixed(4));
 			flag.textContent = stamp(t);
-			code.textContent = stamp(t, true);
 			ruler.setAttribute("aria-valuenow", String(Math.round(t)));
 		};
 		const seek = (time, holdMs = 9000) => {
 			t = Math.max(0, Math.min(T - 0.01, time));
 			hold(holdMs);
-			show(activeAt(t));
+			update();
 			render();
 		};
 
@@ -702,7 +701,7 @@
 			}).observe(reel);
 		document.addEventListener("visibilitychange", syncVideo);
 
-		show(0);
+		update();
 		render();
 		if (!motion) return; // reduced motion: static first frame, clips still selectable
 
@@ -713,7 +712,7 @@
 			if (visible && !document.hidden && now > holdUntil && root.classList.contains("is-landing")) {
 				t += dt;
 				if (t >= T) t -= T;
-				show(activeAt(t));
+				update();
 				render();
 			}
 			requestAnimationFrame(tick);
@@ -920,23 +919,31 @@
 							<p class="lp-facts">${esc(facts.charAt(0).toUpperCase() + facts.slice(1))}.</p>
 						</div>
 
-						<figure class="mon">
-							<div class="mon-screen">
-								${tl.clips
-									.map((c, i) =>
-										c.media.kind === "video"
-											? `<video class="mon-layer" data-layer src="${esc(c.media.src)}" poster="${esc(c.media.poster)}" muted loop playsinline preload="none"></video>`
-											: `<img class="mon-layer" data-layer src="${esc(thumbSrc(c.media.src))}" data-full="${esc(c.media.src)}" alt="" decoding="async" />`
-									)
-									.join("")}
-								<span class="mon-code" data-mon-code>00:00:00</span>
-								<figcaption class="mon-bar">
-									<span class="mon-track" data-mon-track></span>
-									<strong data-mon-title></strong>
-									<a class="mon-link" data-mon-link href="#projects">View project</a>
-								</figcaption>
-							</div>
-						</figure>
+						<div class="mons">
+							${tl.tracks
+								.map(
+									(t) => `
+								<figure class="mon" data-mon="${t.id}" data-track="${t.id}">
+									<div class="mon-screen">
+										${tl.clips
+											.map((c, i) => ({ c, i }))
+											.filter(({ c }) => c.track === t.id)
+											.map(({ c, i }) =>
+												c.media.kind === "video"
+													? `<video class="mon-layer" data-layer="${i}" src="${esc(c.media.src)}" poster="${esc(c.media.poster)}" muted loop playsinline preload="none"></video>`
+													: `<img class="mon-layer" data-layer="${i}" src="${esc(thumbSrc(c.media.src))}" data-full="${esc(c.media.src)}" alt="" decoding="async" />`
+											)
+											.join("")}
+										<figcaption class="mon-bar">
+											<span class="mon-track">${esc(t.label)}</span>
+											<strong data-mon-title></strong>
+											<a class="mon-link" data-mon-link href="#projects">View project</a>
+										</figcaption>
+									</div>
+								</figure>`
+								)
+								.join("")}
+						</div>
 					</div>
 
 					<div class="tl" role="group" aria-label="Reel timeline with web, ads and video tracks. Choose a clip to preview it.">

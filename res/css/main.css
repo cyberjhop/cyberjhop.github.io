@@ -3056,14 +3056,14 @@ a.kpi:hover {
 }
 .lp-hero-top {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 330px);
-	gap: clamp(32px, 5vw, 72px);
+	grid-template-columns: minmax(0, 1fr) minmax(0, 520px);
+	gap: clamp(28px, 4vw, 56px);
 	align-items: end;
 }
 .lp-title {
-	font-size: clamp(38px, 4.6vw, 68px);
+	font-size: clamp(36px, 4.2vw, 60px);
 	line-height: 0.98;
-	max-width: 14ch;
+	max-width: 16ch;
 }
 .lp-lede {
 	margin-top: 24px;
@@ -3092,13 +3092,21 @@ a.kpi:hover {
 	color: var(--text-3);
 }
 
-/* Monitor: shows whichever clip the playhead last entered */
+/* Three monitors, one per track: each shows the clip the playhead is on in its lane */
+.mons {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+}
 .mon {
 	margin: 0;
 }
+.mons .mon:nth-child(2) {
+	margin-top: 28px;
+}
 .mon-screen {
 	position: relative;
-	aspect-ratio: 4 / 5;
+	aspect-ratio: 3 / 5;
 	overflow: hidden;
 	border: 1px solid var(--nle-line);
 	border-radius: 6px;
@@ -3152,7 +3160,7 @@ a.kpi:hover {
 	background: var(--tk, #fff);
 }
 .mon-bar strong {
-	font-size: 17px;
+	font-size: 15px;
 	line-height: 1.2;
 }
 .mon-link {
@@ -3692,9 +3700,6 @@ a.kpi:hover {
 	.lp-hero-top {
 		grid-template-columns: minmax(0, 1fr);
 	}
-	.mon {
-		max-width: 340px;
-	}
 	.lp-why-grid,
 	.lp-contact-grid,
 	.lp-brief,
@@ -3724,6 +3729,24 @@ a.kpi:hover {
 	}
 	.lp-wrap {
 		padding: 0 16px;
+	}
+	.mons {
+		gap: 6px;
+	}
+	.mons .mon:nth-child(2) {
+		margin-top: 16px;
+	}
+	.mon-bar {
+		padding: 28px 8px 8px;
+	}
+	.mon-bar strong {
+		font-size: 12px;
+	}
+	.mon-track {
+		font-size: 11px;
+	}
+	.mon-link {
+		display: none;
 	}
 	.tl {
 		--lane: 46px;
