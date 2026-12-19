@@ -600,28 +600,24 @@
 		watch($("#lp-contact", el), "contact");
 	}
 
-	// Hero timeline: a playhead runs through the clips and the monitor shows the clip it last entered.
-	// Choose a clip, click or drag the ruler (or use the arrow keys) to scrub; autoplay pauses while you do.
+	// Hero timeline: the three hero videos play together (skipped on reduced motion / data saver, posters show
+	// instead). A playhead sweeps the timeline and lights the clips it passes; click a clip to open that project,
+	// or drag the ruler (arrow keys work too) to scrub.
 	function bindTimeline(el) {
 		const reel = $("[data-reel]", el);
 		if (!reel) return;
 		const T = Number(reel.getAttribute("data-duration"));
-		const clips = $$("[data-clip]", reel).sort((a, b) => Number(a.getAttribute("data-clip")) - Number(b.getAttribute("data-clip")));
+		const clips = $$("[data-clip]", reel);
+		const videos = $$("[data-hero-video]", reel);
 		const head = $("[data-playhead]", reel);
 		const flag = $("[data-flag]", reel);
 		const ruler = $("[data-ruler]", reel);
 		const starts = clips.map((b) => Number(b.getAttribute("data-start")));
-		// One monitor per track: it shows the latest clip of that track the playhead has reached.
-		const mons = $$("[data-mon]", reel).map((node) => {
-			const id = node.getAttribute("data-mon");
-			const idx = clips.map((b, i) => i).filter((i) => clips[i].closest("[data-track]").getAttribute("data-track") === id).sort((a, b) => starts[a] - starts[b]);
-			return { node, idx, active: -1, title: $("[data-mon-title]", node), link: $("[data-mon-link]", node), layers: $$("[data-layer]", node) };
-		});
+		const ends = clips.map((b, i) => starts[i] + (Number(b.style.getPropertyValue("--l").replace("%", "")) / 100) * T);
 
 		const conn = navigator.connection || {};
 		const slow = conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || "");
 		const motion = !reducedMotion.matches;
-		const canPlayVideo = motion && !slow;
 
 		let t = 0;
 		let holdUntil = 0;
@@ -629,47 +625,33 @@
 		let last = performance.now();
 		const hold = (ms) => (holdUntil = performance.now() + ms);
 
-		const stamp = (s) => `00:${String(Math.floor(s)).padStart(2, "0")}`;
 		const syncVideo = () => {
-			mons.forEach((mo) =>
-				mo.layers.forEach((l) => {
-					if (l.tagName !== "VIDEO") return;
-					if (Number(l.getAttribute("data-layer")) === mo.active && canPlayVideo && visible && !document.hidden) {
-						l.preload = "auto";
-						l.play().catch(() => {});
-					} else l.pause();
-				})
-			);
-		};
-		const update = () => {
-			let changed = false;
-			mons.forEach((mo) => {
-				const i = mo.idx.reduce((a, j) => (starts[j] <= t ? j : a), mo.idx[0]);
-				if (i === mo.active) return;
-				mo.active = i;
-				changed = true;
-				mo.layers.forEach((l) => l.classList.toggle("is-on", Number(l.getAttribute("data-layer")) === i));
-				mo.title.textContent = clips[i].getAttribute("data-title");
-				mo.link.setAttribute("href", clips[i].getAttribute("data-href"));
+			const go = motion && !slow && visible && !document.hidden;
+			videos.forEach((v) => {
+				if (go) {
+					v.preload = "auto";
+					v.play().catch(() => {});
+				} else v.pause();
 			});
-			if (!changed) return;
-			const on = new Set(mons.map((mo) => mo.active));
-			clips.forEach((b, i) => b.classList.toggle("is-active", on.has(i)));
-			syncVideo();
 		};
 		const render = () => {
 			head.style.setProperty("--p", (t / T).toFixed(4));
-			flag.textContent = stamp(t);
+			flag.textContent = `00:${String(Math.floor(t)).padStart(2, "0")}`;
 			ruler.setAttribute("aria-valuenow", String(Math.round(t)));
+			clips.forEach((b, i) => b.classList.toggle("is-active", t >= starts[i] && t < ends[i]));
 		};
-		const seek = (time, holdMs = 9000) => {
+		const seek = (time, holdMs = 6000) => {
 			t = Math.max(0, Math.min(T - 0.01, time));
 			hold(holdMs);
-			update();
 			render();
 		};
 
-		clips.forEach((b, i) => b.addEventListener("click", () => seek(starts[i])));
+		clips.forEach((b) =>
+			b.addEventListener("click", () => {
+				const href = b.getAttribute("data-href");
+				if (href) location.hash = href;
+			})
+		);
 		const seekFromPointer = (e) => {
 			const r = ruler.getBoundingClientRect();
 			seek(((e.clientX - r.left) / r.width) * T);
@@ -691,8 +673,6 @@
 			e.preventDefault();
 			seek(t + step);
 		});
-		$(".tl", reel).addEventListener("pointerenter", () => hold(1e9));
-		$(".tl", reel).addEventListener("pointerleave", () => hold(1500));
 
 		if ("IntersectionObserver" in window)
 			new IntersectionObserver((entries) => {
@@ -701,26 +681,26 @@
 			}).observe(reel);
 		document.addEventListener("visibilitychange", syncVideo);
 
-		update();
 		render();
-		if (!motion) return; // reduced motion: static first frame, clips still selectable
+		if (!motion) return; // reduced motion: static posters and a parked playhead
 
-		// The clips slide in (CSS), then the playhead starts.
-		const tick = (now) => {
-			const dt = Math.min((now - last) / 1000, 0.25);
-			last = now;
-			if (visible && !document.hidden && now > holdUntil && root.classList.contains("is-landing")) {
-				t += dt;
-				if (t >= T) t -= T;
-				update();
-				render();
-			}
+		// Start after the page has loaded so the videos never compete with first paint.
+		const start = () => {
+			syncVideo();
+			last = performance.now();
+			const tick = (now) => {
+				const dt = Math.min((now - last) / 1000, 0.25);
+				last = now;
+				if (visible && !document.hidden && now > holdUntil && root.classList.contains("is-landing")) {
+					t += dt;
+					if (t >= T) t -= T;
+					render();
+				}
+				requestAnimationFrame(tick);
+			};
 			requestAnimationFrame(tick);
 		};
-		setTimeout(() => {
-			last = performance.now();
-			requestAnimationFrame(tick);
-		}, 1300);
+		document.readyState === "complete" ? setTimeout(start, 900) : window.addEventListener("load", () => setTimeout(start, 900), { once: true });
 	}
 
 	// "Plan your project": chips build a draft message that is dropped into the contact form.
@@ -920,26 +900,15 @@
 						</div>
 
 						<div class="mons">
-							${tl.tracks
+							${tl.clips
+								.filter((c) => c.media.kind === "video")
 								.map(
-									(t) => `
-								<figure class="mon" data-mon="${t.id}" data-track="${t.id}">
-									<div class="mon-screen">
-										${tl.clips
-											.map((c, i) => ({ c, i }))
-											.filter(({ c }) => c.track === t.id)
-											.map(({ c, i }) =>
-												c.media.kind === "video"
-													? `<video class="mon-layer" data-layer="${i}" src="${esc(c.media.src)}" poster="${esc(c.media.poster)}" muted loop playsinline preload="none"></video>`
-													: `<img class="mon-layer" data-layer="${i}" src="${esc(thumbSrc(c.media.src))}" data-full="${esc(c.media.src)}" alt="" decoding="async" />`
-											)
-											.join("")}
-										<figcaption class="mon-bar">
-											<span class="mon-track">${esc(t.label)}</span>
-											<strong data-mon-title></strong>
-											<a class="mon-link" data-mon-link href="#projects">View project</a>
-										</figcaption>
-									</div>
+									(c, n) => `
+								<figure class="mon mon-${n + 1}">
+									<a class="mon-screen" href="${esc(c.href)}" aria-label="${esc(c.title)}, open">
+										<video class="mon-layer" data-hero-video src="${esc(c.media.src)}" poster="${esc(c.media.poster)}" muted loop playsinline preload="none"></video>
+										<span class="mon-bar"><strong>${esc(c.title)}</strong></span>
+									</a>
 								</figure>`
 								)
 								.join("")}
