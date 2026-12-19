@@ -21,18 +21,28 @@ window.PORTFOLIO = {
 		roles: ["Full Stack Developer", "Graphic Designer", "Video Editor"],
 		tagline:
 			"I build high-converting digital experiences — from responsive web apps and branded graphics to polished video ads.",
-		// Landing-page hero headline (from the "one reliable collaborator, no juggling freelancers" pitch).
+		// Landing-page hero headline.
 		heroTitle: "One creative partner for your website, ads and video.",
-		heroAccent: "website, ads and video",
-		// Hero collage: short muted loops cut from the Wolvyx, Crowned Tools and Caviar ads, in this order.
-		// Posters show on slow links, data-saver and reduced motion.
-		heroReels: [
-			{ src: "projects/video/hero-reel.mp4", poster: "projects/video/posters/wolvyx.jpg" },
-			{ src: "projects/video/hero-reel-2.mp4", poster: "projects/video/posters/hero-reel-2.jpg" },
-			{ src: "projects/video/hero-reel-3.mp4", poster: "projects/video/posters/hero-reel-3.jpg" },
-		],
-		// Rotating hero line: "I" + one of these. Phrasing mirrors the service descriptions below.
-		heroLines: ["build conversion-focused websites.", "design ads that stop the scroll.", "edit videos that hold attention.", "automate the busywork."],
+		// Hero timeline: the three disciplines as editing tracks, real work as clips. `start`/`len` are seconds on
+		// the timeline (layout only). Video clips are short muted loops cut from the full ads; posters show on
+		// slow links, data-saver and reduced motion.
+		timeline: {
+			duration: 26,
+			tracks: [
+				{ id: "web", label: "Web" },
+				{ id: "ads", label: "Ads" },
+				{ id: "video", label: "Video" },
+			],
+			clips: [
+				{ track: "video", title: "Wolvyx video ads", start: 0, len: 8, href: "#projects/wolvyx", media: { kind: "video", src: "projects/video/hero-reel.mp4", poster: "projects/video/posters/wolvyx.jpg" } },
+				{ track: "web", title: "BagCraft landing page", start: 2, len: 9, href: "#projects/landing-pages", media: { kind: "image", src: "projects/landing-page/2.png" } },
+				{ track: "ads", title: "Product showcase ads", start: 5, len: 8, href: "#projects/product-showcase", media: { kind: "image", src: "projects/graphic/product showcase/2.png" } },
+				{ track: "video", title: "Crowned Tools", start: 9, len: 8, href: "#media/video", media: { kind: "video", src: "projects/video/hero-reel-2.mp4", poster: "projects/video/posters/hero-reel-2.jpg" } },
+				{ track: "ads", title: "AI content", start: 13, len: 8, href: "#projects/ai-content", media: { kind: "image", src: "projects/graphic/aicreations.png" } },
+				{ track: "web", title: "Health landing page", start: 14, len: 9, href: "#projects/landing-pages", media: { kind: "image", src: "projects/landing-page/5.png" } },
+				{ track: "video", title: "Caviar", start: 17, len: 8, href: "#media/video", media: { kind: "video", src: "projects/video/hero-reel-3.mp4", poster: "projects/video/posters/hero-reel-3.jpg" } },
+			],
+		},
 		intro: "Hi! I'm a one-man department — I handle almost everything a project needs, end to end.",
 		outro:
 			"I work across multiple disciplines so you get a single, reliable collaborator for your digital needs — no juggling multiple freelancers.",
@@ -170,7 +180,7 @@ window.PORTFOLIO = {
 	],
 
 	services: [
-		{ icon: "code", title: "Web Development", desc: "Clean, modern web solutions — from conversion-focused landing pages to full-featured applications built with Vue.js and Laravel.", tags: ["Vue.js", "Laravel", "PHP", "MySQL"], preview: { src: "projects/landing-page/2-preview.jpg", alt: "BagCraft landing page I built" } },
+		{ icon: "code", title: "Web Development", desc: "Clean, modern web solutions — from conversion-focused landing pages to full-featured applications built with Vue.js and Laravel.", tags: ["Vue.js", "Laravel", "PHP", "MySQL"] },
 		{ icon: "image", title: "Graphic Design", desc: "Eye-catching Meta ad creatives, email campaigns and product showcases designed to stop the scroll and drive conversions.", tags: ["Meta Ads", "Email", "Product Showcase"] },
 		{ icon: "film", title: "Video Editing", desc: "Long-form edits, Shorts & Reels, UGC and ad creative — paced, hooked and cut for the platform it runs on.", tags: ["Ads", "UGC", "Shorts", "Long form"] },
 		{ icon: "youtube", title: "YouTube Content Assistance", desc: "Full-service YouTube support — long-form edits, Shorts, scroll-stopping thumbnails, and content strategy aligned with current trends.", tags: ["Thumbnails", "Content Strategy"] },

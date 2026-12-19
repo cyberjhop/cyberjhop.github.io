@@ -279,7 +279,7 @@
 				renderers[route]($("[data-render]", view));
 				rendered[route] = true;
 				countUpIn(view);
-				revealIn(view);
+				if (route !== "overview") revealIn(view);
 			}
 			if (route !== "projects") closeDrawer(true);
 			window.scrollTo(0, 0);
@@ -491,21 +491,6 @@
 	// ===== 5b. MOTION =====
 	// All motion is skipped under prefers-reduced-motion; final content is always in the DOM.
 
-	// Hero line: swap phrases on a timer, only while the overview is showing and the tab is visible.
-	function startRotator(node, lines) {
-		if (!node || lines.length < 2 || reducedMotion.matches) return;
-		let i = 0;
-		setInterval(() => {
-			if (document.hidden || currentRoute !== "overview") return;
-			node.classList.add("is-out");
-			setTimeout(() => {
-				i = (i + 1) % lines.length;
-				node.textContent = lines[i];
-				node.classList.remove("is-out");
-			}, 260);
-		}, 3200);
-	}
-
 	// Count whole-number stats up from 0 the first time they scroll into view.
 	const COUNT_RE = /^(\d+)(\+?(?: yrs)?)$/;
 	function countUpIn(view) {
@@ -559,7 +544,7 @@
 		});
 	}
 
-	// Landing extras: scroll progress, nav scrollspy, mobile sticky CTA, magnetic buttons.
+	// Landing extras: scroll progress, nav scrollspy and the mobile sticky CTA.
 	function bindLandingFx(el) {
 		const bar = $(".lp-progress", el);
 		let queued = false;
@@ -582,71 +567,161 @@
 		window.addEventListener("resize", update);
 		update();
 
-		if ("IntersectionObserver" in window) {
-			// Scrollspy: highlight the nav link whose section crosses the middle of the viewport.
-			const links = $$(".lp-links a", el);
-			const spy = new IntersectionObserver(
-				(entries) => {
-					entries.forEach((e) => {
-						if (!e.isIntersecting) return;
-						links.forEach((a) => {
-							const on = a.getAttribute("data-scroll") === e.target.id;
-							a.classList.toggle("is-active", on);
-							on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
-						});
+		if (!("IntersectionObserver" in window)) return;
+		// Scrollspy: highlight the nav link whose section crosses the middle of the viewport.
+		const links = $$(".lp-links a", el);
+		const spy = new IntersectionObserver(
+			(entries) => {
+				entries.forEach((e) => {
+					if (!e.isIntersecting) return;
+					links.forEach((a) => {
+						const on = a.getAttribute("data-scroll") === e.target.id;
+						a.classList.toggle("is-active", on);
+						on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
 					});
-				},
-				{ rootMargin: "-45% 0px -50% 0px" }
-			);
-			$$(".lp-hero, .lp-section", el).forEach((sec) => sec.id && spy.observe(sec));
+				});
+			},
+			{ rootMargin: "-45% 0px -50% 0px" }
+		);
+		$$(".lp-hero, .lp-section", el).forEach((sec) => sec.id && spy.observe(sec));
 
-			// Mobile sticky CTA: show once the hero is gone, hide again at the contact section.
-			const cta = $(".lp-sticky-cta", el);
-			const seen = { hero: true, contact: false };
-			const sync = () => cta.classList.toggle("is-on", !seen.hero && !seen.contact);
-			const watch = (target, key) => {
-				if (!target) return;
-				new IntersectionObserver((entries) => {
-					seen[key] = entries[0].isIntersecting;
-					sync();
-				}).observe(target);
-			};
-			watch($("#lp-top", el), "hero");
-			watch($("#lp-contact", el), "contact");
-		}
+		// Mobile sticky CTA: show once the hero is gone, hide again at the contact section.
+		const cta = $(".lp-sticky-cta", el);
+		const seen = { hero: true, contact: false };
+		const sync = () => cta.classList.toggle("is-on", !seen.hero && !seen.contact);
+		const watch = (target, key) => {
+			if (!target) return;
+			new IntersectionObserver((entries) => {
+				seen[key] = entries[0].isIntersecting;
+				sync();
+			}).observe(target);
+		};
+		watch($("#lp-top", el), "hero");
+		watch($("#lp-contact", el), "contact");
+	}
 
-		// Hero reels: load only after the page has settled, never on data-saver or slow links,
-		// and play only while on screen. Otherwise the posters stay.
-		const reels = $$("[data-hero-reel]", el);
+	// Hero timeline: a playhead runs through the clips and the monitor shows the clip it last entered.
+	// Choose a clip, click or drag the ruler (or use the arrow keys) to scrub; autoplay pauses while you do.
+	function bindTimeline(el) {
+		const reel = $("[data-reel]", el);
+		if (!reel) return;
+		const T = Number(reel.getAttribute("data-duration"));
+		const clips = $$("[data-clip]", reel).sort((a, b) => Number(a.getAttribute("data-clip")) - Number(b.getAttribute("data-clip")));
+		const layers = $$("[data-layer]", reel);
+		const head = $("[data-playhead]", reel);
+		const flag = $("[data-flag]", reel);
+		const ruler = $("[data-ruler]", reel);
+		const code = $("[data-mon-code]", reel);
+		const monTrack = $("[data-mon-track]", reel);
+		const monTitle = $("[data-mon-title]", reel);
+		const monLink = $("[data-mon-link]", reel);
+		const starts = clips.map((b) => Number(b.getAttribute("data-start")));
+		const order = starts.map((_, i) => i).sort((a, b) => starts[a] - starts[b]);
+
 		const conn = navigator.connection || {};
 		const slow = conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || "");
-		if (reels.length && !reducedMotion.matches && !slow && "IntersectionObserver" in window) {
-			const io = new IntersectionObserver((entries) => {
-				entries.forEach((e) => (e.isIntersecting && !document.hidden ? e.target.play().catch(() => {}) : e.target.pause()));
-			});
-			const start = () =>
-				reels.forEach((v) => {
-					v.preload = "auto";
-					io.observe(v);
-				});
-			document.readyState === "complete" ? start() : window.addEventListener("load", start, { once: true });
-			document.addEventListener("visibilitychange", () => document.hidden && reels.forEach((v) => v.pause()));
-		}
+		const motion = !reducedMotion.matches;
+		const canPlayVideo = motion && !slow;
 
-		if (!reducedMotion.matches) {
-			$$("[data-magnet]", el).forEach((b) => {
-				b.addEventListener("pointermove", (e) => {
-					if (e.pointerType !== "mouse") return;
-					const r = b.getBoundingClientRect();
-					const dx = (e.clientX - (r.left + r.width / 2)) / r.width;
-					const dy = (e.clientY - (r.top + r.height / 2)) / r.height;
-					b.style.transform = `translate(${(dx * 10).toFixed(1)}px, ${(dy * 8).toFixed(1)}px)`;
-				});
-				b.addEventListener("pointerleave", () => {
-					b.style.transform = "";
-				});
+		let t = 0;
+		let active = -1;
+		let holdUntil = 0;
+		let visible = true;
+		let last = performance.now();
+		const hold = (ms) => (holdUntil = performance.now() + ms);
+
+		const activeAt = (time) => order.reduce((a, i) => (starts[i] <= time ? i : a), order[0]);
+		const stamp = (s, frames) => {
+			const sec = Math.floor(s);
+			const base = `00:${String(sec).padStart(2, "0")}`;
+			return frames ? `${base}:${String(Math.floor((s - sec) * 25)).padStart(2, "0")}` : base;
+		};
+		const syncVideo = () => {
+			layers.forEach((l, i) => {
+				if (l.tagName !== "VIDEO") return;
+				if (i === active && canPlayVideo && visible && !document.hidden) {
+					l.preload = "auto";
+					l.play().catch(() => {});
+				} else l.pause();
 			});
-		}
+		};
+		const show = (i) => {
+			if (i === active) return;
+			active = i;
+			clips.forEach((b, j) => b.classList.toggle("is-active", j === i));
+			layers.forEach((l, j) => l.classList.toggle("is-on", j === i));
+			const b = clips[i];
+			monTrack.textContent = b.getAttribute("data-track-label");
+			monTrack.setAttribute("data-track", b.closest("[data-track]").getAttribute("data-track"));
+			monTitle.textContent = b.getAttribute("data-title");
+			monLink.setAttribute("href", b.getAttribute("data-href"));
+			syncVideo();
+		};
+		const render = () => {
+			head.style.setProperty("--p", (t / T).toFixed(4));
+			flag.textContent = stamp(t);
+			code.textContent = stamp(t, true);
+			ruler.setAttribute("aria-valuenow", String(Math.round(t)));
+		};
+		const seek = (time, holdMs = 9000) => {
+			t = Math.max(0, Math.min(T - 0.01, time));
+			hold(holdMs);
+			show(activeAt(t));
+			render();
+		};
+
+		clips.forEach((b, i) => b.addEventListener("click", () => seek(starts[i])));
+		const seekFromPointer = (e) => {
+			const r = ruler.getBoundingClientRect();
+			seek(((e.clientX - r.left) / r.width) * T);
+		};
+		ruler.addEventListener("pointerdown", (e) => {
+			ruler.setPointerCapture(e.pointerId);
+			seekFromPointer(e);
+			const move = (ev) => seekFromPointer(ev);
+			const up = () => {
+				ruler.removeEventListener("pointermove", move);
+				ruler.removeEventListener("pointerup", up);
+			};
+			ruler.addEventListener("pointermove", move);
+			ruler.addEventListener("pointerup", up);
+		});
+		ruler.addEventListener("keydown", (e) => {
+			const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+			if (!step) return;
+			e.preventDefault();
+			seek(t + step);
+		});
+		$(".tl", reel).addEventListener("pointerenter", () => hold(1e9));
+		$(".tl", reel).addEventListener("pointerleave", () => hold(1500));
+
+		if ("IntersectionObserver" in window)
+			new IntersectionObserver((entries) => {
+				visible = entries[0].isIntersecting;
+				syncVideo();
+			}).observe(reel);
+		document.addEventListener("visibilitychange", syncVideo);
+
+		show(0);
+		render();
+		if (!motion) return; // reduced motion: static first frame, clips still selectable
+
+		// The clips slide in (CSS), then the playhead starts.
+		const tick = (now) => {
+			const dt = Math.min((now - last) / 1000, 0.25);
+			last = now;
+			if (visible && !document.hidden && now > holdUntil && root.classList.contains("is-landing")) {
+				t += dt;
+				if (t >= T) t -= T;
+				show(activeAt(t));
+				render();
+			}
+			requestAnimationFrame(tick);
+		};
+		setTimeout(() => {
+			last = performance.now();
+			requestAnimationFrame(tick);
+		}, 1300);
 	}
 
 	// "Plan your project": chips build a draft message that is dropped into the contact form.
@@ -699,26 +774,6 @@
 		});
 		refresh();
 	}
-
-	// Spotlight that follows the mouse across service, value and process cards.
-	document.addEventListener("pointermove", (e) => {
-		if (e.pointerType !== "mouse") return;
-		const c = e.target.closest && e.target.closest(".lp-section .tile, .lp-section .step");
-		if (!c) return;
-		const r = c.getBoundingClientRect();
-		c.style.setProperty("--mx", `${e.clientX - r.left}px`);
-		c.style.setProperty("--my", `${e.clientY - r.top}px`);
-	});
-
-	// Hero collage drifts with the pointer (fine pointers, motion allowed).
-	document.addEventListener("pointermove", (e) => {
-		if (e.pointerType !== "mouse" || reducedMotion.matches) return;
-		const hero = e.target.closest && e.target.closest(".lp-hero");
-		if (!hero) return;
-		const r = hero.getBoundingClientRect();
-		hero.style.setProperty("--px", (((e.clientX - r.left) / r.width) * 2 - 1).toFixed(3));
-		hero.style.setProperty("--py", (((e.clientY - r.top) / r.height) * 2 - 1).toFixed(3));
-	});
 
 	// In-page scrolling for the landing page. Hash links stay reserved for routes, so these are data-scroll.
 	document.addEventListener("click", (e) => {
@@ -804,32 +859,36 @@
 	// ===== 6. VIEWS =====
 
 	// ----- Overview (landing page) -----
-	// One scrolling pitch: hero → tools → work → services → process → why me → proof → contact.
+	// A front door built around the work itself: an editing timeline in the hero (web, ads and video tracks,
+	// real projects as clips), then work, services, process, why me, library, brief and contact.
 	renderers.overview = (el) => {
 		const p = D.profile;
-		const heroLines = p.heroLines || [];
+		const tl = p.timeline;
+		const T = tl.duration;
+		const trackLabel = Object.fromEntries(tl.tracks.map((t) => [t.id, t.label]));
 		const featured = D.projects.slice(0, 6);
-		// Headline with the key phrase picked out in the accent gradient.
-		const titleText = esc(p.heroTitle || p.tagline);
-		const accentText = p.heroAccent ? esc(p.heroAccent) : "";
-		const titleHtml = accentText && titleText.includes(accentText) ? titleText.replace(accentText, `<span class="lp-grad">${accentText}</span>`) : titleText;
-		// Hero collage prefers local media: Drive thumbnails can fail to load.
-		const collage = D.projects.filter((x) => x.media.kind !== "drive").slice(0, 3);
+		const facts = D.stats
+			.filter((s) => /^\d+\+?$/.test(s.value))
+			.map((s) => `${s.value} ${s.label.toLowerCase()}`)
+			.join(", ");
+		const clipImg = (m) => new URL(m.kind === "video" ? m.poster : thumbSrc(m.src), document.baseURI).href;
 		const navLinks = [
 			["lp-work", "Work"],
 			["lp-services", "Services"],
 			["lp-process", "Process"],
 			["lp-contact", "Contact"],
 		];
-		const toolItems = D.tools.map((t) => `<li class="mq-item"><span class="mq-ico" aria-hidden="true">${t.icon}</span>${esc(t.name)}</li>`).join("");
-		const head = (id, eyebrow, title, sub) =>
-			`<header class="lp-head"><p class="eyebrow">${esc(eyebrow)}</p><h2 id="${id}">${esc(title)}</h2>${sub ? `<p class="lp-head-sub">${esc(sub)}</p>` : ""}</header>`;
+		const secHead = (id, title, sub) => `<header class="lp-sec-head"><h2 id="${id}">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</header>`;
+		const ticks = Array.from({ length: T + 1 }, (_, s) => {
+			const major = s % 5 === 0;
+			return `<i class="tl-tick${major ? " is-major" : ""}" style="--x:${(s / T) * 100}%">${major ? `<b>00:${String(s).padStart(2, "0")}</b>` : ""}</i>`;
+		}).join("");
 
 		el.innerHTML = `
 			<header class="lp-nav">
 				<span class="lp-progress" aria-hidden="true"></span>
 				<div class="lp-wrap lp-nav-in">
-					<a class="brand" href="#overview" data-scroll="lp-top" aria-label="Jhop — back to top">
+					<a class="brand" href="#overview" data-scroll="lp-top" aria-label="Jhop, back to top">
 						<span class="brand-mark" aria-hidden="true">J</span>
 						<span class="brand-text"><strong>Jhop</strong></span>
 					</a>
@@ -842,117 +901,133 @@
 							<svg class="icon theme-icon-dark" aria-hidden="true"><use href="#i-sun"></use></svg>
 							<svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-moon"></use></svg>
 						</button>
-						<a class="btn btn-primary btn-sm" href="#overview" data-scroll="lp-contact" data-magnet>${icon("zap")}<span>Hire me</span></a>
+						<a class="btn btn-primary btn-sm" href="#overview" data-scroll="lp-contact">${icon("zap")}<span>Hire me</span></a>
 					</div>
 				</div>
 			</header>
 
 			<section class="lp-hero" id="lp-top" aria-label="Introduction">
-				<div class="lp-wrap lp-hero-grid">
-					<div class="lp-hero-copy">
-						<p class="lp-pill"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)}</p>
-						<p class="lp-title">${titleHtml}</p>
-						${heroLines.length ? `<p class="hero-line lp-rotate" aria-hidden="true">I <span class="rotator" data-rotator>${esc(heroLines[0])}</span></p>` : ""}
-						${heroLines.length ? "" : `<p class="lp-sub">${esc(p.tagline)}</p>`}
-						<div class="btn-row lp-cta-row">
-							<a class="btn btn-primary btn-lg" href="#overview" data-scroll="lp-contact" data-magnet>${icon("send")}Start a project</a>
-							<a class="lp-text-link" href="#overview" data-scroll="lp-work">See my work${icon("arrow-right", "icon-sm")}</a>
+				<div class="lp-wrap" data-reel data-duration="${T}">
+					<div class="lp-hero-top">
+						<div class="lp-hero-copy">
+							<p class="lp-title">${esc(p.heroTitle)}</p>
+							<p class="lp-lede">${esc(p.tagline)}</p>
+							<div class="lp-cta-row">
+								<a class="btn btn-primary btn-lg" href="#overview" data-scroll="lp-contact">${icon("send")}Start a project</a>
+								<a class="lp-text-link" href="#overview" data-scroll="lp-work">See my work</a>
+							</div>
+							<p class="lp-status"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)}. ${esc(p.responseTime)}</p>
+							<p class="lp-facts">${esc(facts.charAt(0).toUpperCase() + facts.slice(1))}.</p>
 						</div>
-						<p class="muted small lp-reply">${esc(p.responseTime)}</p>
-						<ul class="lp-stats" aria-label="At a glance">
-							${D.stats.map((s) => `<li><span class="lp-stat-value stat-value">${esc(s.value)}</span><span class="lp-stat-label">${esc(s.label)}</span></li>`).join("")}
-						</ul>
+
+						<figure class="mon">
+							<div class="mon-screen">
+								${tl.clips
+									.map((c, i) =>
+										c.media.kind === "video"
+											? `<video class="mon-layer" data-layer src="${esc(c.media.src)}" poster="${esc(c.media.poster)}" muted loop playsinline preload="none"></video>`
+											: `<img class="mon-layer" data-layer src="${esc(thumbSrc(c.media.src))}" data-full="${esc(c.media.src)}" alt="" decoding="async" />`
+									)
+									.join("")}
+								<span class="mon-code" data-mon-code>00:00:00</span>
+								<figcaption class="mon-bar">
+									<span class="mon-track" data-mon-track></span>
+									<strong data-mon-title></strong>
+									<a class="mon-link" data-mon-link href="#projects">View project</a>
+								</figcaption>
+							</div>
+						</figure>
 					</div>
-					<div class="lp-hero-art" aria-hidden="true">
-						${(p.heroReels && p.heroReels.length
-							? p.heroReels.slice(0, 3).map((r, i) => `<span class="lp-shot lp-shot-${i + 1}"><video src="${esc(r.src)}" poster="${esc(r.poster)}" muted loop playsinline preload="none" data-hero-reel></video></span>`)
-							: collage.map((x, i) => `<span class="lp-shot lp-shot-${i + 1}">${thumb({ ...x.media, title: "" })}</span>`)
-						).join("")}
-						${["dev", "design", "video"].map((d, i) => `<span class="lp-chip lp-chip-${i + 1}">${badge(d)}</span>`).join("")}
+
+					<div class="tl" role="group" aria-label="Reel timeline with web, ads and video tracks. Choose a clip to preview it.">
+						<div class="tl-labels" aria-hidden="true">
+							<span class="tl-gap"></span>
+							${tl.tracks.map((t) => `<span class="tl-name" data-track="${t.id}">${esc(t.label)}</span>`).join("")}
+						</div>
+						<div class="tl-right">
+							<div class="tl-ruler" data-ruler role="slider" tabindex="0" aria-label="Reel position in seconds" aria-valuemin="0" aria-valuemax="${T}" aria-valuenow="0">${ticks}</div>
+							${tl.tracks
+								.map(
+									(t) => `
+								<div class="tl-lane" data-track="${t.id}">
+									${tl.clips
+										.map((c, i) => ({ c, i }))
+										.filter(({ c }) => c.track === t.id)
+										.map(
+											({ c, i }) => `<button type="button" class="tl-clip" data-clip="${i}" data-start="${c.start}" data-title="${esc(c.title)}" data-href="${esc(c.href)}" data-track-label="${esc(trackLabel[c.track])}" style="--s:${(c.start / T) * 100}%;--l:${(c.len / T) * 100}%;--i:${i};--img:url(&quot;${esc(clipImg(c.media))}&quot;)" aria-label="Preview ${esc(c.title)}, ${esc(trackLabel[c.track])} track"><span>${esc(c.title)}</span></button>`
+										)
+										.join("")}
+								</div>`
+								)
+								.join("")}
+							<span class="tl-playhead" data-playhead aria-hidden="true"><span class="tl-flag" data-flag>00:00</span></span>
+						</div>
 					</div>
 				</div>
 			</section>
 
-			<section class="lp-marquee" aria-label="Tools I work with">
-				<ul class="lp-marquee-track">${toolItems}</ul>
-				<ul class="lp-marquee-track" aria-hidden="true">${toolItems}</ul>
-			</section>
-
-			<section class="lp-section" id="lp-work" aria-labelledby="lp-h-work">
+			<section class="lp-section lp-work" id="lp-work" aria-labelledby="lp-h-work">
 				<div class="lp-wrap">
-					${head("lp-h-work", "Selected work", "Recent projects", "A few pieces across web, design and video. Hover a card to preview it, or open it for the full story.")}
-					<ul class="lp-work-grid">
+					${secHead("lp-h-work", "Selected work", "Hover a project to preview it. Open it for the details.")}
+					<ul class="work-grid">
 						${featured
 							.map(
-								(x) => `
-							<li><a class="lp-work-card" href="#projects/${x.id}" data-hover-wrap>
-								<span class="lp-work-media">${thumb({ ...x.media, title: "" }, { hoverPlay: true })}</span>
-								<span class="lp-work-body">
-									${badge(x.discipline)}
-									<strong>${esc(x.title)}</strong>
-									<small>${esc(x.type)}</small>
-								</span>
+								(x, i) => `
+							<li class="work-item work-${i + 1}"><a class="work-link" href="#projects/${x.id}" data-hover-wrap data-disc="${x.discipline}">
+								<span class="work-media">${thumb({ ...x.media, title: "" }, { hoverPlay: true })}</span>
+								<span class="work-cap"><strong>${esc(x.title)}</strong><small>${esc(x.type)}</small></span>
 							</a></li>`
 							)
 							.join("")}
 					</ul>
-					<div class="btn-row lp-more">
-						<a class="btn btn-secondary" href="#projects">All projects${icon("arrow-right", "icon-sm")}</a>
-						<a class="btn btn-secondary" href="#media">Browse the library (${D.media.length} pieces)${icon("arrow-right", "icon-sm")}</a>
-					</div>
+					<p class="lp-more"><a class="lp-text-link" href="#projects">All projects</a><a class="lp-text-link" href="#media">Browse the library (${D.media.length} pieces)</a></p>
 				</div>
 			</section>
 
-			<section class="lp-section lp-alt" id="lp-services" aria-labelledby="lp-h-services">
+			<section class="lp-section lp-yellow" id="lp-services" aria-labelledby="lp-h-services">
 				<div class="lp-wrap">
-					${head("lp-h-services", "Services", "What I can take off your plate", "One person for the website, the ads and the video, so nothing gets lost between freelancers.")}
-					<ul class="tile-grid lp-bento">
-						${D.services
-							.map(
-								(s) =>
-									`<li class="card tile">${
-										s.preview
-											? `<span class="tile-shot"><span class="tile-shot-bar" aria-hidden="true"><i></i><i></i><i></i></span><img src="${esc(s.preview.src)}" alt="${esc(s.preview.alt)}" loading="lazy" decoding="async" /></span>`
-											: ""
-									}<span class="tile-icon">${icon(s.icon)}</span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p>${chips(s.tags, "chips-sm")}</li>`
-							)
-							.join("")}
+					${secHead("lp-h-services", "What I do", "One person for the website, the ads and the video, so nothing gets lost between freelancers.")}
+					<ul class="svc-list">
+						${D.services.map((s) => `<li class="svc"><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p>${chips(s.tags, "chips-sm")}</li>`).join("")}
 					</ul>
 				</div>
 			</section>
 
 			<section class="lp-section" id="lp-process" aria-labelledby="lp-h-process">
 				<div class="lp-wrap">
-					${head("lp-h-process", "Process", "How we'll work together", "A simple, transparent path from first message to final delivery.")}
-					<ol class="stepper">
-						${D.process.map((s, i) => `<li class="card step"><span class="step-num">${String(i + 1).padStart(2, "0")}</span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p></li>`).join("")}
+					${secHead("lp-h-process", "How a project runs", "From the first message to the final files.")}
+					<ol class="flow">
+						${D.process.map((s, i) => `<li class="flow-step"><span class="flow-mark" aria-hidden="true">${i + 1}</span><h3>${esc(s.title)}</h3><p>${esc(s.desc)}</p></li>`).join("")}
 					</ol>
 				</div>
 			</section>
 
-			<section class="lp-section lp-alt" id="lp-why" aria-labelledby="lp-h-why">
-				<div class="lp-wrap">
-					${head("lp-h-why", "Why work with me", "One collaborator, end to end", p.outro)}
-					<ul class="tile-grid">
-						${D.values.map((v) => `<li class="card tile"><span class="tile-icon">${icon(v.icon)}</span><h3>${esc(v.title)}</h3><p>${esc(v.desc)}</p></li>`).join("")}
-					</ul>
+			<section class="lp-section lp-why" id="lp-why" aria-labelledby="lp-h-why">
+				<div class="lp-wrap lp-why-grid">
+					<div>
+						<h2 id="lp-h-why">One collaborator, end to end</h2>
+						<p class="lp-statement">${esc(p.outro)}</p>
+					</div>
+					<dl class="vals">
+						${D.values.map((v) => `<div><dt>${esc(v.title)}</dt><dd>${esc(v.desc)}</dd></div>`).join("")}
+					</dl>
 				</div>
 			</section>
 
 			<section class="lp-section" id="lp-proof" aria-labelledby="lp-h-proof">
 				<div class="lp-wrap">
-					${head("lp-h-proof", "The library", `${D.media.length} pieces and counting`, "Graphics, videos and reel clips I've made. Pick a bar to filter the library.")}
-					<div class="lp-proof">
-						<article class="card">${cardHead("By category", cardLink("#media", "Open library"))}${categoryChart()}</article>
-						<article class="card">${cardHead("By format", cardLink("#media", "Browse"))}<div class="mix-stack">${formatMix("graphic")}${formatMix("video")}</div></article>
+					${secHead("lp-h-proof", `${D.media.length} pieces in the library`, "Graphics, videos and reel clips I've made. Pick a bar to filter the library.")}
+					<div class="proof">
+						<div class="proof-col"><h3>By category</h3>${categoryChart()}</div>
+						<div class="proof-col"><h3>By format</h3><div class="mix-stack">${formatMix("graphic")}${formatMix("video")}</div></div>
 					</div>
 				</div>
 			</section>
 
-			<section class="lp-section lp-alt" id="lp-brief" aria-labelledby="lp-h-brief">
+			<section class="lp-section lp-brief-sec" id="lp-brief" aria-labelledby="lp-h-brief">
 				<div class="lp-wrap">
-					${head("lp-h-brief", "Plan your project", "Tell me what you need in 30 seconds", "Pick what applies and I'll draft your message. You can edit it before sending.")}
-					<div class="card lp-brief" data-brief>
+					${secHead("lp-h-brief", "Plan your project", "Pick what applies and I'll draft your message. You can edit it before sending.")}
+					<div class="lp-brief" data-brief>
 						<div class="lp-brief-pick">
 							<fieldset class="brief-group">
 								<legend>What do you need?</legend>
@@ -968,7 +1043,7 @@
 							</fieldset>
 						</div>
 						<div class="brief-draft">
-							<p class="eyebrow">Your draft</p>
+							<p class="brief-label">Your draft</p>
 							<p class="brief-text" data-brief-preview aria-live="polite"></p>
 							<button type="button" class="btn btn-primary" data-brief-apply disabled>${icon("send")}Use this in the form</button>
 							<p class="muted small" data-brief-hint>Pick at least one service to continue.</p>
@@ -980,10 +1055,9 @@
 			<section class="lp-section lp-contact" id="lp-contact" aria-labelledby="lp-h-contact">
 				<div class="lp-wrap lp-contact-grid">
 					<div class="lp-contact-copy">
-						<p class="eyebrow">Contact</p>
 						<h2 id="lp-h-contact">Ready to start your project?</h2>
-						<p class="lead">I'm available for freelance work and exciting new projects. Tell me what you need and I'll get back to you.</p>
-						<p class="status-line"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)} · ${esc(p.responseTime)}</p>
+						<p class="lp-statement">I'm available for freelance work and exciting new projects. Tell me what you need and I'll get back to you.</p>
+						<p class="status-line"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)}. ${esc(p.responseTime)}</p>
 						<ul class="kv-list">
 							<li>${icon("mail")}<a href="mailto:${esc(p.email)}">${esc(p.email)}</a><button class="icon-btn icon-btn-sm" data-copy-email aria-label="Copy email address">${icon("copy", "icon-sm")}</button></li>
 							<li>${icon("phone")}<a href="${esc(p.phoneHref)}">${esc(p.phone)}</a></li>
@@ -992,7 +1066,7 @@
 						<ul class="icon-row" aria-label="Social profiles">
 							${D.socials.map((s) => `<li><a class="icon-btn" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="${esc(s.label)}">${icon(SOCIAL_ICON[s.id])}</a></li>`).join("")}
 						</ul>
-						<p class="lp-more-links small">More about me: <a href="#about">About</a> · <a href="#experience">Experience</a> · <a href="#skills">Skills &amp; tools</a> · <a href="${esc(p.resume)}" download>Resume (PDF)</a></p>
+						<p class="lp-more-links small">More about me: <a href="#about">About</a>, <a href="#experience">Experience</a>, <a href="#skills">Skills and tools</a>, <a href="${esc(p.resume)}" download>Resume (PDF)</a></p>
 					</div>
 					${contactFormCard(p, "lp")}
 				</div>
@@ -1002,8 +1076,8 @@
 
 		bindContactForm($("form", el), p);
 		bindHoverPlay(el);
-		startRotator($("[data-rotator]", el), heroLines);
 		bindLandingFx(el);
+		bindTimeline(el);
 		bindBrief(el);
 	};
 
