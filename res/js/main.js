@@ -297,7 +297,13 @@
 		}
 		if (route === "media") mediaState.applyParam(param);
 	}
-	window.addEventListener("hashchange", handleRoute);
+	// Changing page crossfades with the View Transitions API (the sidebar holds still between app pages).
+	// Same-page changes (a project drawer, a library filter) and reduced motion skip it.
+	window.addEventListener("hashchange", () => {
+		const changing = parseHash().route !== currentRoute;
+		if (!changing || !document.startViewTransition || reducedMotion.matches) return handleRoute();
+		document.startViewTransition(handleRoute);
+	});
 
 	// Programmatic navigation is synchronous (pushState + handleRoute) so callers
 	// can act on the rendered view immediately; back/forward still fire hashchange.
@@ -323,6 +329,7 @@
 			return hoverPlay
 				? `<video src="${esc(m.src)}" poster="${esc(m.poster || "")}" muted playsinline loop preload="none" data-hover-play aria-label="${alt}"></video>`
 				: `<img src="${esc(m.poster || "")}" alt="${alt}" loading="lazy" decoding="async" />`;
+		if (m.poster) return `<img src="${esc(m.poster)}" alt="${alt}" loading="lazy" decoding="async" />`;
 		return `<img src="${driveThumb(m.driveId)}" alt="${alt}" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-drive-thumb />`;
 	}
 
@@ -544,15 +551,59 @@
 		});
 	}
 
-	// Landing extras: scroll progress, nav scrollspy and the mobile sticky CTA.
+	// Landing extras: the header sequence and the mobile sticky CTA.
+	// The header shows the page as an edit: one clip per section, each as wide as the section is tall, and a
+	// playhead at the reader's scroll position. The clip under the middle of the viewport is the current one.
+	// The timecode reads the scroll position at one frame per pixel (24 fps).
 	function bindLandingFx(el) {
-		const bar = $(".lp-progress", el);
+		const seq = $("[data-seq]", el);
+		const clips = $$(".seq-clip", seq);
+		const head = $("[data-seq-head]", seq);
+		const tc = $("[data-seq-tc]", seq);
+		const secs = clips.map((c) => document.getElementById(c.getAttribute("data-for")));
+		const pad = (n) => String(n).padStart(2, "0");
+		let tops = [];
+		let heights = [];
+		let current = -1;
+
+		const measure = () => {
+			if (!root.classList.contains("is-landing")) return;
+			tops = secs.map((s) => s.getBoundingClientRect().top + window.scrollY);
+			heights = secs.map((s) => s.offsetHeight || 1);
+			clips.forEach((c, i) => c.style.setProperty("--w", String(heights[i])));
+			// A clip too narrow for its name keeps the block and drops the label (the link text stays for screen readers).
+			clips.forEach((c) => {
+				c.classList.remove("is-tight");
+				const a = c.firstElementChild;
+				c.classList.toggle("is-tight", a.scrollWidth > a.clientWidth + 1);
+				a.title = c.classList.contains("is-tight") ? a.textContent : "";
+			});
+			update();
+		};
 		let queued = false;
 		const update = () => {
 			queued = false;
-			if (!bar || !root.classList.contains("is-landing")) return;
-			const max = document.documentElement.scrollHeight - window.innerHeight;
-			bar.style.transform = `scaleX(${max > 0 ? Math.min(window.scrollY / max, 1) : 0})`;
+			if (!root.classList.contains("is-landing") || !tops.length) return;
+			const y = window.scrollY;
+			const f = Math.max(0, Math.round(y));
+			tc.textContent = `00:${pad(Math.floor(f / 1440) % 60)}:${pad(Math.floor(f / 24) % 60)}:${pad(f % 24)}`;
+			// The playhead marks the reading line (45% down the viewport) inside the clip it falls in.
+			const mid = y + window.innerHeight * 0.45;
+			let on = 0;
+			tops.forEach((t, i) => {
+				if (mid >= t) on = i;
+			});
+			const frac = Math.min(Math.max((mid - tops[on]) / heights[on], 0), 1);
+			const clip = clips[on];
+			head.style.transform = `translateX(${(clip.offsetLeft + frac * clip.offsetWidth).toFixed(1)}px)`;
+			if (on !== current) {
+				current = on;
+				clips.forEach((c, i) => {
+					const a = c.firstElementChild;
+					c.classList.toggle("is-on", i === on);
+					i === on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
+				});
+			}
 		};
 		window.addEventListener(
 			"scroll",
@@ -564,26 +615,16 @@
 			},
 			{ passive: true }
 		);
-		window.addEventListener("resize", update);
-		update();
+		window.addEventListener("resize", measure);
+		// Section heights move as images and fonts load; re-measure whenever any section changes size.
+		if ("ResizeObserver" in window) {
+			const ro = new ResizeObserver(() => requestAnimationFrame(measure));
+			secs.forEach((s) => ro.observe(s));
+		}
+		window.addEventListener("hashchange", () => requestAnimationFrame(measure));
+		measure();
 
 		if (!("IntersectionObserver" in window)) return;
-		// Scrollspy: highlight the nav link whose section crosses the middle of the viewport.
-		const links = $$(".lp-links a", el);
-		const spy = new IntersectionObserver(
-			(entries) => {
-				entries.forEach((e) => {
-					if (!e.isIntersecting) return;
-					links.forEach((a) => {
-						const on = a.getAttribute("data-scroll") === e.target.id;
-						a.classList.toggle("is-active", on);
-						on ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current");
-					});
-				});
-			},
-			{ rootMargin: "-45% 0px -50% 0px" }
-		);
-		$$(".lp-hero, .lp-section", el).forEach((sec) => sec.id && spy.observe(sec));
 
 		// Mobile sticky CTA: show once the hero is gone, hide again at the contact section.
 		const cta = $(".lp-sticky-cta", el);
@@ -600,26 +641,39 @@
 		watch($("#lp-contact", el), "contact");
 	}
 
-	// Hero timeline: the three hero videos play together (skipped on reduced motion / data saver, posters show
-	// instead). A playhead sweeps the timeline and lights the clips it passes; click a clip to open that project,
-	// or drag the ruler (arrow keys work too) to scrub.
+	// Hero multiviewer: one monitor per track (web, ads, video) above the timeline, like an editor's monitor wall.
+	// Each monitor shows the clip on its track at the playhead. On a clip it is live (tally border, clip timecode);
+	// in a gap it holds the last clip, dimmed. Only a live video plays (none on reduced motion or data saver: posters
+	// show). Click a clip to preview it, drag the ruler (arrow keys work too) to scrub, click a monitor to open the project.
 	function bindTimeline(el) {
 		const reel = $("[data-reel]", el);
 		if (!reel) return;
 		const T = Number(reel.getAttribute("data-duration"));
 		const clips = $$("[data-clip]", reel);
-		const videos = $$("[data-hero-video]", reel);
 		const head = $("[data-playhead]", reel);
 		const flag = $("[data-flag]", reel);
 		const ruler = $("[data-ruler]", reel);
-		const starts = clips.map((b) => Number(b.getAttribute("data-start")));
-		const ends = clips.map((b, i) => starts[i] + (Number(b.style.getPropertyValue("--l").replace("%", "")) / 100) * T);
+		const span = {};
+		clips.forEach((b) => {
+			const s = Number(b.getAttribute("data-start"));
+			span[b.getAttribute("data-clip")] = { b, s, e: s + Number(b.getAttribute("data-len")) };
+		});
+		const cams = $$("[data-cam]", reel).map((cam) => ({
+			cam,
+			items: $$("[data-layer]", cam).map((layer) => ({ layer, ...span[layer.getAttribute("data-layer")], video: $("video", layer) })),
+			title: $("[data-cam-title]", cam),
+			tc: $("[data-cam-tc]", cam),
+			cur: null,
+			live: null,
+		}));
+		const pad = (n) => String(n).padStart(2, "0");
 
 		const conn = navigator.connection || {};
 		const slow = conn.saveData || /(^|-)[23]g$/.test(conn.effectiveType || "");
 		const motion = !reducedMotion.matches;
 
-		let t = 0;
+		// Start where all three tracks have a clip, so the first frame shows web, ads and video together.
+		let t = 6;
 		let holdUntil = 0;
 		let visible = true;
 		let last = performance.now();
@@ -627,18 +681,47 @@
 
 		const syncVideo = () => {
 			const go = motion && !slow && visible && !document.hidden;
-			videos.forEach((v) => {
-				if (go) {
-					v.preload = "auto";
-					v.play().catch(() => {});
-				} else v.pause();
-			});
+			cams.forEach((c) =>
+				c.items.forEach((it) => {
+					if (!it.video) return;
+					if (go && it === c.cur && c.live) {
+						it.video.preload = "auto";
+						it.video.play().catch(() => {});
+					} else it.video.pause();
+				})
+			);
 		};
 		const render = () => {
 			head.style.setProperty("--p", (t / T).toFixed(4));
-			flag.textContent = `00:${String(Math.floor(t)).padStart(2, "0")}`;
+			flag.textContent = `00:${pad(Math.floor(t))}`;
 			ruler.setAttribute("aria-valuenow", String(Math.round(t)));
-			clips.forEach((b, i) => b.classList.toggle("is-active", t >= starts[i] && t < ends[i]));
+			clips.forEach((b) => {
+				const x = span[b.getAttribute("data-clip")];
+				b.classList.toggle("is-active", t >= x.s && t < x.e);
+			});
+			let changed = false;
+			cams.forEach((c) => {
+				let cur = c.items.find((it) => t >= it.s && t < it.e);
+				const live = !!cur;
+				if (!cur) cur = [...c.items].reverse().find((it) => it.s <= t) || c.items[c.items.length - 1];
+				if (cur !== c.cur) {
+					c.items.forEach((it) => it.layer.classList.toggle("is-on", it === cur));
+					const title = cur.b.getAttribute("data-title");
+					c.title.textContent = title;
+					c.cam.href = cur.b.getAttribute("data-href");
+					c.cam.setAttribute("aria-label", `${title}, open the project`);
+					c.cur = cur;
+					changed = true;
+				}
+				if (live !== c.live) {
+					c.cam.classList.toggle("is-live", live);
+					c.live = live;
+					changed = true;
+				}
+				const code = live ? `00:${pad(Math.floor(t - cur.s))}` : "";
+				if (c.tc.textContent !== code) c.tc.textContent = code;
+			});
+			if (changed) syncVideo();
 		};
 		const seek = (time, holdMs = 6000) => {
 			t = Math.max(0, Math.min(T - 0.01, time));
@@ -646,12 +729,8 @@
 			render();
 		};
 
-		clips.forEach((b) =>
-			b.addEventListener("click", () => {
-				const href = b.getAttribute("data-href");
-				if (href) location.hash = href;
-			})
-		);
+		// A clip on the timeline previews in its monitor; the monitor itself opens the project.
+		clips.forEach((b) => b.addEventListener("click", () => seek(span[b.getAttribute("data-clip")].s + 0.05, 8000)));
 		const seekFromPointer = (e) => {
 			const r = ruler.getBoundingClientRect();
 			seek(((e.clientX - r.left) / r.width) * T);
@@ -682,7 +761,7 @@
 		document.addEventListener("visibilitychange", syncVideo);
 
 		render();
-		if (!motion) return; // reduced motion: static posters and a parked playhead
+		if (!motion) return; // reduced motion: posters and a parked playhead with all three monitors live
 
 		// Start after the page has loaded so the videos never compete with first paint.
 		const start = () => {
@@ -851,10 +930,20 @@
 			.map((s) => `${s.value} ${s.label.toLowerCase()}`)
 			.join(", ");
 		const clipImg = (m) => new URL(m.kind === "video" ? m.poster : thumbSrc(m.src), document.baseURI).href;
+		// A monitor shows work at its own shape: video fills the frame, stills sit whole over a blurred copy of themselves.
+		const camMedia = (m) =>
+			m.kind === "video"
+				? `<video data-hero-video src="${esc(m.src)}" poster="${esc(m.poster)}" muted loop playsinline preload="none" tabindex="-1"></video>`
+				: `<img class="cam-blur" src="${esc(thumbSrc(m.src))}" alt="" decoding="async" /><img class="cam-fit" src="${esc(thumbSrc(m.src))}" alt="" decoding="async" />`;
+		// Every landing section, in page order: the header shows them as clips in a sequence.
 		const navLinks = [
+			["lp-top", "Intro"],
 			["lp-work", "Work"],
 			["lp-services", "Services"],
 			["lp-process", "Process"],
+			["lp-why", "Why me"],
+			["lp-proof", "Library"],
+			["lp-brief", "Brief"],
 			["lp-contact", "Contact"],
 		];
 		const secHead = (id, title, sub) => `<header class="lp-sec-head"><h2 id="${id}">${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ""}</header>`;
@@ -865,14 +954,19 @@
 
 		el.innerHTML = `
 			<header class="lp-nav">
-				<span class="lp-progress" aria-hidden="true"></span>
 				<div class="lp-wrap lp-nav-in">
 					<a class="brand" href="#overview" data-scroll="lp-top" aria-label="Jhop, back to top">
 						<span class="brand-mark" aria-hidden="true">J</span>
 						<span class="brand-text"><strong>Jhop</strong></span>
 					</a>
-					<nav class="lp-links" aria-label="Page sections">
-						${navLinks.map(([id, label]) => `<a href="#overview" data-scroll="${id}">${label}</a>`).join("")}
+					<nav class="seq" data-seq aria-label="Page sections">
+						<div class="seq-rail">
+							<ol class="seq-track">
+								${navLinks.map(([id, label]) => `<li class="seq-clip" data-for="${id}"><a href="#overview" data-scroll="${id}">${label}</a></li>`).join("")}
+							</ol>
+							<span class="seq-head" data-seq-head aria-hidden="true"></span>
+						</div>
+						<span class="seq-tc" data-seq-tc aria-hidden="true">00:00:00:00</span>
 					</nav>
 					<div class="lp-nav-actions">
 						<button class="icon-btn" data-open-search aria-label="Search the portfolio">${icon("search")}</button>
@@ -880,40 +974,42 @@
 							<svg class="icon theme-icon-dark" aria-hidden="true"><use href="#i-sun"></use></svg>
 							<svg class="icon theme-icon-light" aria-hidden="true"><use href="#i-moon"></use></svg>
 						</button>
+						<a class="btn btn-secondary btn-sm lp-resume" href="${esc(p.resume)}" target="_blank" rel="noopener" aria-label="Resume (PDF, opens in a new tab)">${icon("file")}<span>Resume</span></a>
 						<a class="btn btn-primary btn-sm" href="#overview" data-scroll="lp-contact">${icon("zap")}<span>Hire me</span></a>
 					</div>
 				</div>
 			</header>
 
 			<section class="lp-hero" id="lp-top" aria-label="Introduction">
-				<div class="lp-wrap" data-reel data-duration="${T}">
-					<div class="lp-hero-top">
-						<div class="lp-hero-copy">
-							<p class="lp-title">${esc(p.heroTitle)}</p>
-							<p class="lp-lede">${esc(p.tagline)}</p>
+				<div class="lp-wrap">
+					<p class="lp-title">${esc(p.heroTitle)}</p>
+					<div class="lp-hero-row">
+						<p class="lp-lede">${esc(p.tagline)}</p>
+						<div class="lp-hero-act">
 							<div class="lp-cta-row">
 								<a class="btn btn-primary btn-lg" href="#overview" data-scroll="lp-contact">${icon("send")}Start a project</a>
-								<a class="lp-text-link" href="#overview" data-scroll="lp-work">See my work</a>
+								<a class="btn btn-secondary btn-lg" href="${esc(p.resume)}" target="_blank" rel="noopener">${icon("file")}View resume<span class="sr-only"> (PDF, opens in a new tab)</span></a>
 							</div>
-							<p class="lp-status"><span class="status-dot" aria-hidden="true"></span>${esc(p.availability)}. ${esc(p.responseTime)}</p>
-							<p class="lp-facts">${esc(facts.charAt(0).toUpperCase() + facts.slice(1))}.</p>
-						</div>
-
-						<div class="mons">
-							${tl.clips
-								.filter((c) => c.media.kind === "video")
-								.map(
-									(c, n) => `
-								<figure class="mon mon-${n + 1}">
-									<a class="mon-screen" href="${esc(c.href)}" aria-label="${esc(c.title)}, open">
-										<video class="mon-layer" data-hero-video src="${esc(c.media.src)}" poster="${esc(c.media.poster)}" muted loop playsinline preload="none"></video>
-										<span class="mon-bar"><strong>${esc(c.title)}</strong></span>
-									</a>
-								</figure>`
-								)
-								.join("")}
+							<p class="lp-status"><span class="status-dot" aria-hidden="true"></span><span>${esc(p.availability)}. ${esc(p.responseTime)}<br /><span class="lp-facts">${esc(facts.charAt(0).toUpperCase() + facts.slice(1))}.</span></span></p>
 						</div>
 					</div>
+
+					<div class="nle-win" data-reel data-duration="${T}">
+						<div class="cams">
+							${tl.tracks
+								.map((t) => {
+									const own = tl.clips.map((c, i) => ({ ...c, i })).filter((c) => c.track === t.id);
+									return `
+							<a class="cam" data-cam="${t.id}" data-track="${t.id}" href="${esc(own[0].href)}" aria-label="${esc(own[0].title)}, open the project">
+								<span class="cam-screen">
+									${own.map((c) => `<span class="cam-layer" data-layer="${c.i}">${camMedia(c.media)}</span>`).join("")}
+								</span>
+								<span class="cam-hud" aria-hidden="true"><span class="cam-track">${esc(t.label)}</span><span class="cam-tc" data-cam-tc></span></span>
+								<span class="cam-cap" aria-hidden="true"><strong data-cam-title>${esc(own[0].title)}</strong><span class="cam-open">Open project</span></span>
+							</a>`;
+								})
+								.join("")}
+						</div>
 
 					<div class="tl" role="group" aria-label="Reel timeline with web, ads and video tracks. Choose a clip to preview it.">
 						<div class="tl-labels" aria-hidden="true">
@@ -930,7 +1026,7 @@
 										.map((c, i) => ({ c, i }))
 										.filter(({ c }) => c.track === t.id)
 										.map(
-											({ c, i }) => `<button type="button" class="tl-clip" data-clip="${i}" data-start="${c.start}" data-title="${esc(c.title)}" data-href="${esc(c.href)}" data-track-label="${esc(trackLabel[c.track])}" style="--s:${(c.start / T) * 100}%;--l:${(c.len / T) * 100}%;--i:${i};--img:url(&quot;${esc(clipImg(c.media))}&quot;)" aria-label="Preview ${esc(c.title)}, ${esc(trackLabel[c.track])} track"><span>${esc(c.title)}</span></button>`
+											({ c, i }) => `<button type="button" class="tl-clip" data-clip="${i}" data-start="${c.start}" data-len="${c.len}" data-track="${c.track}" data-title="${esc(c.title)}" data-href="${esc(c.href)}" data-track-label="${esc(trackLabel[c.track])}" style="--s:${(c.start / T) * 100}%;--l:${(c.len / T) * 100}%;--i:${i};--img:url(&quot;${esc(clipImg(c.media))}&quot;)" aria-label="Preview ${esc(c.title)}, ${esc(trackLabel[c.track])} track"><span>${esc(c.title)}</span></button>`
 										)
 										.join("")}
 								</div>`
@@ -939,12 +1035,13 @@
 							<span class="tl-playhead" data-playhead aria-hidden="true"><span class="tl-flag" data-flag>00:00</span></span>
 						</div>
 					</div>
+					</div>
 				</div>
 			</section>
 
 			<section class="lp-section lp-work" id="lp-work" aria-labelledby="lp-h-work">
 				<div class="lp-wrap">
-					${secHead("lp-h-work", "Selected work", "Hover a project to preview it. Open it for the details.")}
+					${secHead("lp-h-work", "Selected work", "Hover a project to preview it. Most ad pieces are spec work, made for brand briefs and editing tests.")}
 					<ul class="work-grid">
 						${featured
 							.map(
@@ -1389,7 +1486,7 @@
 			<div id="mediaResults"></div>
 
 			<section class="section" id="channels" aria-labelledby="h-channels">
-				<div class="section-head"><h2 id="h-channels">YouTube channels</h2><p class="muted">Video projects and experiments I've put together outside of client work.</p></div>
+				<div class="section-head"><h2 id="h-channels">YouTube channels</h2><p class="muted">Channels I've run myself, for video projects and experiments.</p></div>
 				<ul class="channel-grid">
 					${D.channels
 						.map(

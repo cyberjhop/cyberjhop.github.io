@@ -20,7 +20,7 @@ window.PORTFOLIO = {
 		headline: "IT Specialist · Developer · Creative",
 		roles: ["Full Stack Developer", "Graphic Designer", "Video Editor"],
 		tagline:
-			"I build high-converting digital experiences — from responsive web apps and branded graphics to polished video ads.",
+			"I build responsive websites, design ad graphics and edit video ads, each cut and sized for the platform it runs on.",
 		// Landing-page hero headline.
 		heroTitle: "One creative partner for your website, ads and video.",
 		// Hero timeline: the three disciplines as editing tracks, real work as clips. `start`/`len` are seconds on
@@ -55,7 +55,7 @@ window.PORTFOLIO = {
 			"Workflow automation with n8n, Make & Zapier",
 		],
 		personalSkills:
-			"Good written and verbal communication skills. Highly organized and efficient to work, can work independently or as part of the team. Proven leadership skills and ability to motivate. Ability to produce best result in pressure situation, always thinking outside of the box. Multitalented, eager to learn and innovate things.",
+			"I write clearly, keep projects organized and meet deadlines. Teaching classes taught me to explain things simply and lead a room. I work well on my own or in a team, stay calm under pressure and keep learning new tools.",
 		softSkills: ["Organized", "Communication", "Teamwork", "Meeting deadlines", "Creativity", "Leadership"],
 		location: "Negros Occidental, Philippines",
 		email: "cyberjhop@gmail.com",
@@ -180,11 +180,11 @@ window.PORTFOLIO = {
 	],
 
 	services: [
-		{ icon: "code", title: "Web Development", desc: "Clean, modern web solutions — from conversion-focused landing pages to full-featured applications built with Vue.js and Laravel.", tags: ["Vue.js", "Laravel", "PHP", "MySQL"] },
-		{ icon: "image", title: "Graphic Design", desc: "Eye-catching Meta ad creatives, email campaigns and product showcases designed to stop the scroll and drive conversions.", tags: ["Meta Ads", "Email", "Product Showcase"] },
-		{ icon: "film", title: "Video Editing", desc: "Long-form edits, Shorts & Reels, UGC and ad creative — paced, hooked and cut for the platform it runs on.", tags: ["Ads", "UGC", "Shorts", "Long form"] },
-		{ icon: "youtube", title: "YouTube Content Assistance", desc: "Full-service YouTube support — long-form edits, Shorts, scroll-stopping thumbnails, and content strategy aligned with current trends.", tags: ["Thumbnails", "Content Strategy"] },
-		{ icon: "sparkles", title: "AI Content Creation", desc: "Leveraging AI tools to generate fast, on-brand content — from text-to-image visuals to image-to-video animations that scale creative output.", tags: ["Text to Image", "Image to Video"] },
+		{ icon: "code", title: "Web Development", desc: "Landing pages and web apps built with Vue.js and Laravel: fast, responsive on every screen and easy for you to update.", tags: ["Vue.js", "Laravel", "PHP", "MySQL"] },
+		{ icon: "image", title: "Graphic Design", desc: "Meta ad creatives, email designs and product showcases, each built around one clear offer that reads at a glance.", tags: ["Meta Ads", "Email", "Product Showcase"] },
+		{ icon: "film", title: "Video Editing", desc: "Long-form edits, Shorts & Reels, UGC and ad creative, with the hook up front and pacing cut for the platform it runs on.", tags: ["Ads", "UGC", "Shorts", "Long form"] },
+		{ icon: "youtube", title: "YouTube Content Assistance", desc: "Long-form edits, Shorts, thumbnails and upload planning for YouTube channels, so you can keep a steady schedule.", tags: ["Thumbnails", "Content Strategy"] },
+		{ icon: "sparkles", title: "AI Content Creation", desc: "Images and short videos made with AI tools, from text-to-image stills to image-to-video clips, matched to your brand.", tags: ["Text to Image", "Image to Video"] },
 		{ icon: "workflow", title: "Workflow Automation", desc: "Connecting the tools you already use with n8n, Make and Zapier so repetitive work runs itself.", tags: ["n8n", "Make", "Zapier"] },
 	],
 
@@ -211,18 +211,19 @@ window.PORTFOLIO = {
 			type: "Video Editing · Festival",
 			discipline: "video",
 			role: "Video editor",
-			desc: "Checkout this video I created for the Kabankalan City Kabugnaan Festival — made as a dance group background video used for competition.",
+			desc: "A background video I edited for a dance group's performance at the Kabankalan City Kabugnaan Festival. The group used it in the competition.",
 			tags: ["Video Editing", "Festival", "Dance Background"],
-			media: { kind: "drive", driveId: "1lLvv8GdqCIkWr5X4740_HCxiez1mMC2j" },
+			// The video opens on black, so the grid uses a frame from 2:20 instead of Drive's first-frame thumbnail.
+			media: { kind: "drive", driveId: "1lLvv8GdqCIkWr5X4740_HCxiez1mMC2j", poster: "projects/video/posters/kabugnaan.jpg" },
 		},
 		{
 			id: "wolvyx",
 			title: "Wolvyx Video Ads",
-			type: "Video Ads · Client Work",
+			type: "Video Ads · Spec Work",
 			discipline: "video",
-			role: "Video producer & editor",
-			desc: "High-converting video ad campaign for a premium men's apparel brand — showcasing their leak-proof boxer line across multiple product tiers.",
-			tags: ["Video Production", "Ad Creative", "E-commerce"],
+			role: "Video editor",
+			desc: "Spec video ads for a men's apparel brand's leak-proof boxers: product close-ups, short text hooks and a version for each product tier. Made as an editing test.",
+			tags: ["Video Editing", "Ad Creative", "E-commerce"],
 			media: { kind: "video", src: "projects/video/wolvyx.mp4", poster: "projects/video/posters/wolvyx.jpg" },
 		},
 		{
@@ -231,8 +232,8 @@ window.PORTFOLIO = {
 			type: "Graphic Design · Meta Ads",
 			discipline: "design",
 			role: "Graphic designer",
-			desc: "Eye-catching Meta ad creatives and product showcases designed to stop the scroll and drive conversions for e-commerce brands.",
-			tags: ["Meta Ads", "Product Showcase", "Performance Marketing"],
+			desc: "Meta ad creatives and product showcases for e-commerce brands, each built around one offer. Most were made as spec work and design tests.",
+			tags: ["Meta Ads", "Product Showcase", "E-commerce"],
 			media: { kind: "image", src: "projects/graphic/product showcase/2.png" },
 			gallery: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `projects/graphic/product showcase/${n}.png`),
 			related: { label: "Browse all graphic design work", route: "media", filter: "graphic" },
@@ -243,7 +244,7 @@ window.PORTFOLIO = {
 			type: "Video Editing · YouTube",
 			discipline: "video",
 			role: "Editor & content strategist",
-			desc: "Full-service YouTube support — long-form edits, Shorts, scroll-stopping thumbnails, and content strategy aligned with current trends.",
+			desc: "Edits, Shorts and thumbnails for YouTube channels, including two channels I ran myself: anime edits and music uploads.",
 			tags: ["Long Form", "Shorts & Reels", "Thumbnails", "Content Strategy"],
 			media: { kind: "image", src: "projects/graphic/vsanimezone.png" },
 			showChannels: true,
@@ -254,7 +255,7 @@ window.PORTFOLIO = {
 			type: "Web Development · Full Stack",
 			discipline: "dev",
 			role: "Full stack developer",
-			desc: "Clean, modern web solutions — from conversion-focused landing pages to full-featured applications built with Vue.js and Laravel.",
+			desc: "Landing pages and web app screens I designed and built with Vue.js, Laravel and MySQL.",
 			tags: ["Vue.js", "Laravel", "MySQL", "JavaScript"],
 			media: { kind: "image", src: "projects/landing-page/5.png" },
 			gallery: [
@@ -274,7 +275,7 @@ window.PORTFOLIO = {
 			type: "AI Services · Content Creation",
 			discipline: "ai",
 			role: "AI content creator",
-			desc: "Leveraging AI tools to generate fast, on-brand content — from text-to-image visuals to image-to-video animations that scale creative output.",
+			desc: "Stills and short clips made with AI tools such as Gemini and ChatGPT, from text-to-image visuals to image-to-video animation.",
 			tags: ["Image to Video", "Text to Image", "Gemini", "ChatGPT"],
 			media: { kind: "image", src: "projects/graphic/aicreations.png" },
 			related: { label: "Watch the AI video collection", route: "media", filter: "ai-video" },

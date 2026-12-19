@@ -37,7 +37,7 @@
 	--series-6: #008300;
 
 	--font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-	--font-display: "Space Grotesk", var(--font);
+	--font-display: "Archivo", var(--font);
 	--radius: 12px;
 	--radius-sm: 8px;
 	--sb-w: 248px;
@@ -157,7 +157,8 @@ h1,
 h2,
 h3 {
 	font-family: var(--font-display);
-	font-weight: 600;
+	font-weight: 700;
+	font-stretch: 108%;
 	letter-spacing: -0.01em;
 	line-height: 1.25;
 }
@@ -644,7 +645,11 @@ h1:focus {
 	margin-bottom: 24px;
 }
 .view-head h1 {
-	font-size: 26px;
+	font-size: clamp(30px, 2.8vw, 40px);
+	font-stretch: 118%;
+	font-weight: 800;
+	letter-spacing: -0.025em;
+	line-height: 1.02;
 }
 .view-sub {
 	margin-top: 4px;
@@ -1538,7 +1543,8 @@ a.kpi:hover {
 .kpi-value {
 	font-family: var(--font-display);
 	font-size: 32px;
-	font-weight: 600;
+	font-stretch: 112%;
+	font-weight: 800;
 	letter-spacing: -0.02em;
 	line-height: 1.15;
 }
@@ -1675,8 +1681,9 @@ a.kpi:hover {
 }
 .stat-value {
 	font-family: var(--font-display);
-	font-size: 28px;
-	font-weight: 600;
+	font-size: 30px;
+	font-stretch: 112%;
+	font-weight: 800;
 	color: var(--accent-text);
 }
 .stat-label {
@@ -2680,7 +2687,7 @@ a.kpi:hover {
 		margin-bottom: 18px;
 	}
 	.view-head h1 {
-		font-size: 22px;
+		font-size: 28px;
 	}
 	.view-body,
 	.dash-grid,
@@ -2984,13 +2991,13 @@ a.kpi:hover {
 	line-height: 1;
 }
 .lp-sec-head {
-	max-width: 62ch;
 	margin-bottom: clamp(28px, 4vw, 56px);
 }
 .lp-sec-head h2 {
 	font-size: clamp(30px, 4.2vw, 56px);
 }
 .lp-sec-head p {
+	max-width: 58ch;
 	margin-top: 14px;
 	font-size: 17px;
 	color: var(--text-2);
@@ -3014,182 +3021,300 @@ a.kpi:hover {
 	align-items: center;
 	gap: 24px;
 }
-.lp-links {
-	display: flex;
-	gap: 4px;
-	margin-left: auto;
-}
-.lp-links a {
-	padding: 6px 12px;
-	font-size: 14px;
-	font-weight: 500;
-	color: var(--text-2);
-	box-shadow: inset 0 -2px 0 transparent;
-	transition: color var(--t), box-shadow var(--t);
-}
-.lp-links a:hover {
-	color: var(--text);
-}
-.lp-links a.is-active {
-	color: var(--text);
-	box-shadow: inset 0 -2px 0 var(--accent);
-}
 .lp-nav-actions {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
-.lp-progress {
+
+/* Sequence: the page as an edit. One clip per section, as wide as the section is tall
+   (--w, set from the DOM); the playhead sits on the reader's position. */
+.seq {
+	flex: 1 1 auto;
+	min-width: 0;
+	max-width: 760px;
+	margin-inline: auto;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.seq-rail {
+	position: relative;
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.seq-track {
+	display: flex;
+	gap: 2px;
+	height: 30px;
+}
+.seq-clip {
+	flex: var(--w, 1) 1 0;
+	min-width: 8px;
+}
+.seq-clip a {
+	display: flex;
+	align-items: center;
+	height: 100%;
+	padding: 0 7px;
+	overflow: hidden;
+	border-radius: 3px;
+	background: var(--surface-2);
+	box-shadow: inset 0 2px 0 var(--border-strong);
+	color: var(--text-3);
+	font-size: 12px;
+	font-weight: 600;
+	white-space: nowrap;
+	transition: background var(--t), color var(--t), box-shadow var(--t);
+}
+.seq-clip a:hover {
+	background: var(--surface-3);
+	color: var(--text);
+}
+.seq-clip.is-on a {
+	background: var(--accent-soft);
+	box-shadow: inset 0 2px 0 var(--accent);
+	color: var(--text);
+}
+.seq-clip a:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+.seq-clip.is-tight a {
+	color: transparent;
+}
+.seq-head {
 	position: absolute;
-	left: 0;
-	bottom: -1px;
-	width: 100%;
-	height: 2px;
+	top: -7px;
+	bottom: -7px;
+	left: -1px;
+	width: 2px;
 	background: var(--accent);
-	transform: scaleX(0);
-	transform-origin: left;
+	pointer-events: none;
+	transition: transform 90ms linear;
+}
+.seq-head::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: -4px;
+	border: 5px solid transparent;
+	border-top: 6px solid var(--accent);
+	border-bottom: 0;
+}
+.seq-tc {
+	flex: none;
+	font: 500 12px var(--lp-mono);
+	font-variant-numeric: tabular-nums;
+	color: var(--text-3);
 }
 
-/* Hero */
+/* Hero: the headline across the top, then one editor window (the nle panel, dark in both themes):
+   a monitor per track over the timeline that drives them. */
 .lp-hero {
-	padding: clamp(36px, 5vw, 72px) 0 clamp(48px, 6vw, 88px);
-}
-.lp-hero-top {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 640px);
-	gap: clamp(28px, 4vw, 56px);
-	align-items: end;
+	padding: clamp(24px, 3vw, 40px) 0 clamp(48px, 6vw, 88px);
 }
 .lp-title {
-	font-size: clamp(34px, 3.8vw, 54px);
+	max-width: 30ch;
+	font-size: clamp(36px, 4.4vw, 64px);
 	line-height: 0.98;
-	max-width: 16ch;
+	text-wrap: balance;
+}
+.lp-hero-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 20px 48px;
+	align-items: start;
+	margin-top: clamp(16px, 1.8vw, 22px);
 }
 .lp-lede {
-	margin-top: 24px;
-	max-width: 46ch;
-	font-size: clamp(17px, 1.5vw, 20px);
+	max-width: 50ch;
+	font-size: clamp(16px, 1.35vw, 19px);
+	line-height: 1.5;
 	color: var(--text-2);
+}
+.lp-hero-act {
+	display: grid;
+	gap: 14px;
+	justify-items: start;
 }
 .lp-cta-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 14px 28px;
-	margin-top: 28px;
+	gap: 10px;
 }
 .lp-status {
 	display: flex;
-	align-items: center;
+	align-items: baseline;
 	gap: 10px;
-	margin-top: 26px;
-	font-size: 14px;
+	font-size: 13px;
+	line-height: 1.5;
 	color: var(--text-2);
 }
+.lp-status .status-dot {
+	flex: none;
+	transform: translateY(-1px);
+}
 .lp-facts {
-	margin-top: 6px;
-	font-size: 14px;
 	color: var(--text-3);
 }
 
-/* Three video shots on a diagonal: skewed, staggered and overlapping */
-.mons {
-	display: flex;
-	align-items: flex-end;
-	padding: 36px 0 76px;
-}
-.mon {
-	flex: 1 1 0;
-	min-width: 0;
-	margin: 0 0 0 -7%;
-	transform: translateY(var(--dy, 0)) skewY(-7deg);
-	transition: transform 320ms var(--ease);
-}
-.mon-1 {
-	margin-left: 0;
-	--dy: 64px;
-	z-index: 1;
-}
-.mon-2 {
-	--dy: 32px;
-	z-index: 2;
-}
-.mon-3 {
-	--dy: 0px;
-	z-index: 3;
-}
-.mon:hover {
-	transform: translateY(calc(var(--dy) - 8px)) skewY(-7deg);
-	z-index: 4;
-}
-.mon-screen {
-	display: block;
-	position: relative;
-	aspect-ratio: 4 / 6;
-	overflow: hidden;
+/* Editor window */
+.nle-win {
+	margin-top: clamp(22px, 2.4vw, 28px);
+	padding: 12px;
 	border: 1px solid var(--nle-line);
-	border-radius: 6px;
+	border-radius: 8px;
 	background: var(--nle);
-	box-shadow: 0 28px 60px -28px rgba(0, 0, 0, 0.7);
+	color: var(--nle-text);
 }
-.mon-layer {
+
+/* Monitors: equal height, each as wide as its work's shape (flex-grow = aspect ratio) */
+.cams {
+	display: flex;
+	gap: 10px;
+}
+.cam {
+	--ar: 1.3333;
+	flex: var(--ar) 1 0;
+	min-width: 0;
+	position: relative;
+	display: block;
+	border-radius: 4px;
+	color: #fff;
+}
+.cam[data-cam="video"] {
+	--ar: 0.8;
+}
+.cam-screen {
+	position: relative;
+	display: block;
+	aspect-ratio: var(--ar);
+	overflow: hidden;
+	border-radius: 4px;
+	background: #000;
+}
+.cam-layer {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	transition: opacity 260ms var(--ease);
+}
+.cam-layer.is-on {
+	opacity: 1;
+}
+.cam-layer :is(video, img) {
 	position: absolute;
 	inset: 0;
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
 }
-.mon-code {
-	position: absolute;
-	top: 12px;
-	left: 12px;
-	padding: 3px 7px;
-	border-radius: 3px;
-	background: rgba(0, 0, 0, 0.6);
-	color: #fff;
-	font: 500 12px var(--lp-mono);
+.cam-layer .cam-fit {
+	object-fit: contain;
 }
-.mon-bar {
-	position: absolute;
-	inset: auto 0 0;
-	display: grid;
-	gap: 3px;
-	justify-items: start;
-	padding: 44px 16px 16px;
-	background: linear-gradient(transparent, rgba(0, 0, 0, 0.82));
-	color: #fff;
+.cam-layer .cam-blur {
+	filter: blur(18px) brightness(0.55);
+	transform: scale(1.15);
 }
-.mon-track {
+/* Off air (the track is in a gap): hold the last clip, dimmed */
+.cam:not(.is-live) .cam-screen {
+	filter: grayscale(0.6) brightness(0.45);
+}
+.cam-screen {
+	transition: filter 260ms var(--ease);
+}
+/* Tally light: a monitor whose track has a clip under the playhead is on air */
+.cam::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border: 2px solid var(--accent);
+	border-radius: 4px;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 200ms var(--ease);
+}
+.cam.is-live::after {
+	opacity: 1;
+}
+.cam-hud {
+	position: absolute;
+	inset: 0 0 auto;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 10px 12px 24px;
+	background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
+	font-size: 12px;
+	font-weight: 600;
+	pointer-events: none;
+}
+.cam-track {
 	display: inline-flex;
 	align-items: center;
 	gap: 7px;
-	font-size: 12px;
-	font-weight: 600;
-	color: rgba(255, 255, 255, 0.85);
 }
-.mon-track::before {
+.cam-track::before {
 	content: "";
 	width: 9px;
 	height: 9px;
-	background: var(--tk, #fff);
+	background: var(--tk);
 }
-.mon-bar strong {
-	font-size: 15px;
-	line-height: 1.2;
+.cam-tc {
+	font: 500 12px var(--lp-mono);
+	font-variant-numeric: tabular-nums;
 }
-.mon-link {
-	margin-top: 4px;
-	font-size: 13px;
+.cam-cap {
+	position: absolute;
+	inset: auto 0 0;
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 10px;
+	padding: 32px 12px 11px;
+	background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+	pointer-events: none;
+}
+.cam-cap strong {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 14px;
+	line-height: 1.25;
+}
+.cam-open {
+	flex: none;
+	font-size: 12px;
 	font-weight: 600;
 	color: var(--accent);
-	text-decoration: underline;
-	text-underline-offset: 3px;
+	opacity: 0;
+	transition: opacity var(--t);
+}
+.cam:hover .cam-open,
+.cam:focus-visible .cam-open {
+	opacity: 1;
+}
+.cam:focus-visible {
+	outline: 2px solid #fff;
+	outline-offset: 3px;
+}
+
+/* The timeline sits inside the window, under its monitors */
+.nle-win .tl {
+	margin-top: 12px;
+	padding: 4px 2px 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
 }
 
 /* Timeline */
 .tl {
-	--lane: 54px;
-	--ruler: 30px;
+	--lane: 40px;
+	--ruler: 28px;
 	display: grid;
 	grid-template-columns: 62px minmax(0, 1fr);
 	margin-top: clamp(32px, 4vw, 56px);
@@ -3521,7 +3646,7 @@ a.kpi:hover {
 	align-items: start;
 }
 .lp-why h2 {
-	font-size: clamp(30px, 4vw, 52px);
+	font-size: clamp(30px, 3.4vw, 46px);
 }
 .lp-statement {
 	max-width: 34ch;
@@ -3711,8 +3836,9 @@ a.kpi:hover {
 }
 
 @media (max-width: 1023px) {
-	.lp-hero-top {
+	.lp-hero-row {
 		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
 	}
 	.lp-why-grid,
 	.lp-contact-grid,
@@ -3733,8 +3859,41 @@ a.kpi:hover {
 		grid-column: span 12;
 	}
 }
+@media (max-width: 1023px) {
+	.seq-tc {
+		display: none;
+	}
+}
+/* Phones: the sequence becomes a thin strip along the bottom of the header, a progress bar
+   that still shows where each section starts. Links hide; the page is one scroll on a phone. */
 @media (max-width: 767px) {
-	.lp-links {
+	.seq {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -1px;
+		max-width: none;
+		pointer-events: none;
+	}
+	.seq-track {
+		height: 3px;
+		gap: 1px;
+	}
+	.seq-clip {
+		min-width: 2px;
+		background: var(--surface-3);
+	}
+	.seq-clip.is-on {
+		background: var(--accent);
+	}
+	.seq-clip a {
+		visibility: hidden;
+	}
+	.seq-head {
+		top: -3px;
+		bottom: -2px;
+	}
+	.seq-head::before {
 		display: none;
 	}
 	.lp-nav-in {
@@ -3744,29 +3903,50 @@ a.kpi:hover {
 	.lp-wrap {
 		padding: 0 16px;
 	}
-	.mons {
-		padding: 20px 0 44px;
+	.nle-win {
+		padding: 8px;
 	}
-	.mon-1 {
-		--dy: 36px;
+	.cams {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+		grid-template-areas: "web video" "ads video";
+		gap: 6px;
 	}
-	.mon-2 {
-		--dy: 18px;
+	.cam[data-cam="web"] {
+		grid-area: web;
 	}
-	.mon-bar {
-		padding: 28px 8px 8px;
+	.cam[data-cam="ads"] {
+		grid-area: ads;
 	}
-	.mon-bar strong {
-		font-size: 12px;
+	.cam[data-cam="video"] {
+		grid-area: video;
+		display: flex;
 	}
-	.mon-track {
+	.cam[data-cam="video"] .cam-screen {
+		flex: 1;
+		aspect-ratio: auto;
+	}
+	.cam-hud {
+		padding: 6px 8px 16px;
 		font-size: 11px;
 	}
-	.mon-link {
+	.cam-tc {
+		font-size: 11px;
+	}
+	.cam-cap {
+		padding: 22px 8px 7px;
+	}
+	.cam-cap strong {
+		font-size: 12px;
+	}
+	.cam-open {
+		display: none;
+	}
+	.lp-resume span {
 		display: none;
 	}
 	.tl {
-		--lane: 46px;
+		--lane: 40px;
 		grid-template-columns: 44px minmax(0, 1fr);
 		padding: 6px 10px 10px;
 	}
@@ -3842,6 +4022,17 @@ a.kpi:hover {
 	.work-media :is(img, video) {
 		transition: none;
 	}
+}
+
+/* Page changes (View Transitions): a short crossfade; the sidebar is its own layer so it holds still. */
+.sidebar {
+	view-transition-name: sidebar;
+}
+::view-transition-old(root) {
+	animation-duration: 140ms;
+}
+::view-transition-new(root) {
+	animation-duration: 220ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
