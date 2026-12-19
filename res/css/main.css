@@ -3705,6 +3705,123 @@ a.kpi:hover {
 	}
 }
 
+/* Section backgrounds: each section gets its own pattern + color glows (tokens adapt to light/dark) */
+.lp-section {
+	--grid: color-mix(in srgb, var(--text) 11%, transparent);
+	--g-acc: color-mix(in srgb, var(--accent) 22%, transparent);
+	--g-blue: color-mix(in srgb, var(--series-1) 22%, transparent);
+	--g-green: color-mix(in srgb, var(--series-3) 20%, transparent);
+	--g-orange: color-mix(in srgb, var(--series-2) 21%, transparent);
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+}
+.lp-section > .lp-wrap {
+	position: relative;
+	z-index: 1;
+}
+.lp-section::before,
+.lp-section::after {
+	content: "";
+	position: absolute;
+	pointer-events: none;
+	z-index: -1;
+}
+/* ::before = patterned texture, faded out with a mask */
+.lp-section::before {
+	inset: 0;
+	background-image: var(--pat);
+	background-size: var(--pat-size, 48px 48px);
+	-webkit-mask-image: var(--pat-mask, radial-gradient(ellipse 90% 80% at 50% 0%, #000, transparent 75%));
+	mask-image: var(--pat-mask, radial-gradient(ellipse 90% 80% at 50% 0%, #000, transparent 75%));
+}
+/* ::after = color glows */
+.lp-section::after {
+	inset: 0;
+	background: var(--glow);
+}
+#lp-work {
+	--pat: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+	--pat-size: 56px 56px;
+	--pat-mask: radial-gradient(ellipse 70% 70% at 15% 0%, #000, transparent 75%);
+	--glow: radial-gradient(640px circle at 0% 0%, var(--g-acc), transparent 70%), radial-gradient(560px circle at 100% 100%, var(--g-blue), transparent 70%);
+}
+#lp-services {
+	--pat: radial-gradient(var(--grid) 1.2px, transparent 1.6px);
+	--pat-size: 24px 24px;
+	--pat-mask: radial-gradient(ellipse 80% 80% at 85% 0%, #000, transparent 75%);
+	--glow: radial-gradient(620px circle at 100% 0%, var(--g-acc), transparent 70%), radial-gradient(560px circle at 0% 100%, var(--g-orange), transparent 70%);
+}
+#lp-process {
+	--pat: repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 36px);
+	--pat-size: auto;
+	--pat-mask: radial-gradient(ellipse 80% 90% at 50% 100%, #000, transparent 75%);
+	--glow: radial-gradient(600px circle at 0% 20%, var(--g-green), transparent 70%), radial-gradient(600px circle at 100% 90%, var(--g-acc), transparent 70%);
+}
+#lp-why {
+	--pat: repeating-linear-gradient(135deg, var(--grid) 0 1px, transparent 1px 18px);
+	--pat-size: auto;
+	--pat-mask: radial-gradient(ellipse 70% 80% at 100% 100%, #000, transparent 75%);
+	--glow: radial-gradient(700px circle at 50% 0%, var(--g-acc), transparent 70%), radial-gradient(520px circle at 0% 100%, var(--g-blue), transparent 70%);
+}
+#lp-proof {
+	--pat: radial-gradient(var(--grid) 1px, transparent 1.4px);
+	--pat-size: 18px 18px;
+	--pat-mask: radial-gradient(ellipse 70% 80% at 0% 50%, #000, transparent 75%);
+	--glow: radial-gradient(600px circle at 100% 20%, var(--g-blue), transparent 70%), radial-gradient(560px circle at 0% 100%, var(--g-green), transparent 70%);
+}
+#lp-brief {
+	--pat: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+	--pat-size: 40px 40px;
+	--pat-mask: radial-gradient(ellipse 60% 70% at 50% 50%, #000, transparent 80%);
+	--glow: radial-gradient(640px circle at 50% 50%, var(--g-acc), transparent 70%);
+}
+#lp-contact {
+	--pat: radial-gradient(var(--grid) 1.2px, transparent 1.6px);
+	--pat-size: 26px 26px;
+	--pat-mask: radial-gradient(ellipse 70% 80% at 100% 0%, #000, transparent 75%);
+	--glow: radial-gradient(640px circle at 0% 100%, var(--g-acc), transparent 70%), radial-gradient(560px circle at 100% 0%, var(--g-orange), transparent 70%);
+	background: none;
+}
+/* The contact glow drifts slowly (transform only, so it stays cheap) */
+#lp-contact::after {
+	inset: -15%;
+	animation: lp-drift 22s ease-in-out infinite alternate;
+}
+@keyframes lp-drift {
+	to {
+		transform: translate(4%, -4%) scale(1.06);
+	}
+}
+/* Hairline between sections */
+.lp-section {
+	border-top: 1px solid transparent;
+	border-image: linear-gradient(90deg, transparent, var(--border-strong), transparent) 1;
+}
+.lp-alt {
+	border-bottom: 0;
+}
+/* A cooler second glow in the hero adds depth against the warm one */
+.lp-hero {
+	background: radial-gradient(60% 55% at 85% 0%, var(--accent-soft), transparent 70%),
+		radial-gradient(45% 50% at 0% 100%, color-mix(in srgb, var(--series-1) 12%, transparent), transparent 70%);
+}
+/* Film grain over the whole landing page */
+.is-landing body::after {
+	content: "";
+	position: fixed;
+	inset: 0;
+	z-index: 90;
+	pointer-events: none;
+	opacity: 0.045;
+	background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+@media (prefers-reduced-motion: reduce) {
+	#lp-contact::after {
+		animation: none !important;
+	}
+}
+
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,

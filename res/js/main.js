@@ -930,7 +930,7 @@
 				</div>
 			</section>
 
-			<section class="lp-section lp-alt" aria-labelledby="lp-h-why">
+			<section class="lp-section lp-alt" id="lp-why" aria-labelledby="lp-h-why">
 				<div class="lp-wrap">
 					${head("lp-h-why", "Why work with me", "One collaborator, end to end", p.outro)}
 					<ul class="tile-grid">
@@ -939,7 +939,7 @@
 				</div>
 			</section>
 
-			<section class="lp-section" aria-labelledby="lp-h-proof">
+			<section class="lp-section" id="lp-proof" aria-labelledby="lp-h-proof">
 				<div class="lp-wrap">
 					${head("lp-h-proof", "The library", `${D.media.length} pieces and counting`, "Graphics, videos and reel clips I've made. Pick a bar to filter the library.")}
 					<div class="lp-proof">
