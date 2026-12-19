@@ -308,10 +308,16 @@
 
 	// ===== 5. SHARED COMPONENTS =====
 
+	// Grids use small WebP copies in projects/thumbs/ (mirrors the original folder layout); lightbox and
+	// project detail keep the originals. If a thumbnail is missing the <img> falls back to the original.
+	const THUMB_RE = /^projects\/(graphic|landing-page|web_development_sessions)\//;
+	const thumbSrc = (src) => (THUMB_RE.test(src) ? src.replace(/^projects\//, "projects/thumbs/").replace(/\.(png|jpe?g)$/i, ".webp") : src);
+	const lazyImg = (src, alt) => `<img src="${esc(thumbSrc(src))}" data-full="${esc(src)}" alt="${alt}" loading="lazy" decoding="async" />`;
+
 	// Thumbnail for a media-like object ({kind, src|driveId, title}).
 	function thumb(m, { hoverPlay = false } = {}) {
 		const alt = esc(m.title || "");
-		if (m.kind === "image") return `<img src="${esc(m.src)}" alt="${alt}" loading="lazy" decoding="async" />`;
+		if (m.kind === "image") return lazyImg(m.src, alt);
 		// Local video: show the poster frame; the mp4 only loads when a tile is hovered/focused.
 		if (m.kind === "video")
 			return hoverPlay
@@ -325,6 +331,10 @@
 		"error",
 		(e) => {
 			const img = e.target;
+			if (img.tagName === "IMG" && img.hasAttribute("data-full") && img.getAttribute("src") !== img.getAttribute("data-full")) {
+				img.src = img.getAttribute("data-full");
+				return;
+			}
 			if (img.tagName === "IMG" && img.hasAttribute("data-drive-thumb")) {
 				const fb = document.createElement("span");
 				fb.className = "thumb-fallback";
@@ -1508,7 +1518,7 @@
 				${
 					gallery.length
 						? `<h3 class="subhead">Gallery <span class="muted">${gallery.length}</span></h3>
-					<ul class="gallery">${gallery.map((g, i) => `<li><button data-gallery-index="${i}" aria-label="View ${esc(g.title)}"><img src="${esc(g.src)}" alt="" loading="lazy" /></button></li>`).join("")}</ul>`
+					<ul class="gallery">${gallery.map((g, i) => `<li><button data-gallery-index="${i}" aria-label="View ${esc(g.title)}">${lazyImg(g.src, "")}</button></li>`).join("")}</ul>`
 						: ""
 				}
 				${
@@ -1521,9 +1531,29 @@
 				${p.links ? `<h3 class="subhead">Links</h3><ul class="link-list">${p.links.map((l) => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener">${icon("github")}${esc(l.label)}${icon("external", "icon-sm muted")}</a></li>`).join("")}</ul>` : ""}
 				<div class="btn-row">
 					${p.related ? `<a class="btn btn-secondary" href="#${p.related.route}/${p.related.filter}">${esc(p.related.label)}${icon("arrow-right")}</a>` : ""}
-					<a class="btn btn-primary" href="#contact">${icon("send")}Start a similar project</a>
+					<button type="button" class="btn btn-primary" data-similar>${icon("send")}Start a similar project</button>
 				</div>
 			</div>`;
+
+		// Jump to the landing-page contact form with a message that mentions this project.
+		$("[data-similar]", drawerBody)?.addEventListener("click", () => {
+			go("overview");
+			requestAnimationFrame(() => {
+				const subject = $("#lp-subject");
+				const message = $("#lp-message");
+				if (!subject || !message) return;
+				subject.value = `Project inquiry: something like "${p.title}"`;
+				message.value = `Hi Jhop,
+
+I saw your "${p.title}" project (${p.type}) and I'd like something similar.
+
+A bit about my project: `;
+				$("#lp-contact").scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+				message.focus({ preventScroll: true });
+				message.setSelectionRange(message.value.length, message.value.length);
+				toast("Message drafted. Add your details and send.");
+			});
+		});
 
 		$("[data-hero-zoom]", drawerBody)?.addEventListener("click", () => openLightbox([{ ...p.media, title: p.title }, ...gallery], 0));
 		$$("[data-gallery-index]", drawerBody).forEach((b) => b.addEventListener("click", () => openLightbox(gallery, Number(b.getAttribute("data-gallery-index")))));

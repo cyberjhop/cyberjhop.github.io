@@ -43,6 +43,10 @@ Then open `http://localhost:8000`.
 - **Project:** add to `projects`. Set `discipline` (`dev` | `design` | `video` | `ai`) and `media`. You can also add a `gallery` of image paths, `related` (a library filter link), `links` or `showChannels`.
 - **Large videos** are hosted on Google Drive (they're gitignored locally). Use `kind: "drive"` with the file id. The grid shows a Drive thumbnail, and the `/preview` iframe loads only in the lightbox or drawer.
 
+- **Images:** grids load small WebP copies from `projects/thumbs/` (same path as the original, `.webp`). After adding or changing any image under `projects/graphic`, `landing-page` or `web_development_sessions`, run `python tools/make-thumbs.py`. The lightbox and project drawer keep the originals.
+- **Hero videos:** `profile.heroReels` in data.js lists three short muted loops (`projects/video/hero-reel*.mp4`, 480x600, ~6s, no audio). Cut new ones with `ffmpeg -ss <t> -t 6 -i in.mp4 -an -vf "scale=480:600,fps=30" -c:v libx264 -crf 31 -pix_fmt yuv420p -movflags +faststart out.mp4` and add a matching poster.
+- **Social preview:** `img/og-image.jpg` (1200x630) is the link-share card; the services JSON-LD in index.html mirrors `services` in data.js, so update both together.
+
 ## Rules
 
 - Charts and KPIs must be derived from the data or be figures the owner stated (`stats`, skill `progress`). Don't invent metrics.
