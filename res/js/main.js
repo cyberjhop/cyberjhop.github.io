@@ -66,13 +66,20 @@
 	const careerStart = Math.min(...D.experience.map((e) => e.start));
 	const currentRole = D.experience.find((e) => e.end === null);
 
-	function durationLabel(start, end) {
-		const span = (end === null ? NOW_FRAC : end) - start;
+	// Experience dates: `end: null` = present; no `end` at all = a past role whose end date isn't listed.
+	// Optional `startMonth` (1-12) shows as "Sep 2026" and places the bar within the year.
+	const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+	const startText = (r) => (r.startMonth ? `${MONTHS[r.startMonth - 1]} ${r.start}` : `${r.start}`);
+	const startFrac = (r) => r.start + (r.startMonth ? (r.startMonth - 1) / 12 : 0);
+	function durationLabel(r) {
+		if (r.end === undefined) return "";
+		const span = (r.end === null ? NOW_FRAC : r.end) - startFrac(r);
 		if (span < 1) return "< 1 yr";
 		const yrs = Math.floor(span);
-		return end === null ? `${yrs}+ yrs` : plural(yrs, "yr");
+		return r.end === null ? `${yrs}+ yrs` : plural(yrs, "yr");
 	}
-	const periodLabel = (start, end) => (end === null ? `${start} — Present` : start === end ? `${start}` : `${start} — ${end}`);
+	const periodLabel = (r) =>
+		r.end === null ? `${startText(r)} — Present` : r.end === undefined ? `From ${startText(r)}` : r.start === r.end ? `${r.start}` : `${startText(r)} — ${r.end}`;
 
 	// ===== 2. THEME, TOAST, STORAGE =====
 	const store = {
@@ -437,8 +444,8 @@
 	// Chart: career timeline (Gantt). Work + tertiary education on a shared year axis.
 	function timelineChart() {
 		const edu = D.education.filter((e) => e.level === "Tertiary").map((e) => ({ label: e.school, sub: e.degree, start: e.start, end: e.end, kind: "edu" }));
-		const work = D.experience.map((e) => ({ label: e.org, sub: e.role, start: e.start, end: e.end, kind: "work" }));
-		const rows = [...edu, ...work].sort((a, b) => a.start - b.start || (a.kind === "edu" ? -1 : 1));
+		const work = D.experience.map((e) => ({ label: e.org, sub: e.role, start: e.start, startMonth: e.startMonth, end: e.end, kind: "work" }));
+		const rows = [...edu, ...work].sort((a, b) => startFrac(a) - startFrac(b) || (a.kind === "edu" ? -1 : 1));
 		const min = Math.min(...rows.map((r) => r.start));
 		const max = NOW_YEAR + 1;
 		const pos = (y) => ((y - min) / (max - min)) * 100;
@@ -454,14 +461,18 @@
 				<div class="gantt-rows">
 					${rows
 						.map((r) => {
-							const end = r.end === null ? NOW_FRAC : r.end === r.start ? r.start + 1 : r.end;
+							// Unknown end: a one-year bar that fades out, so it doesn't claim an end date.
+							const end = r.end === null ? NOW_FRAC : r.end === undefined || r.end === r.start ? r.start + 1 : r.end;
+							const s = startFrac(r);
+							// Bars under a year are too narrow for their label, which then sits to the left of the bar.
+							const state = [r.end === null ? "is-current" : r.end === undefined ? "is-open-end" : "", end - s < 1 ? "is-narrow" : ""].join(" ").trim();
 							return `
 						<div class="gantt-row">
 							<div class="gantt-label"><strong>${esc(r.label)}</strong><span>${esc(r.sub)}</span></div>
 							<div class="gantt-track">
 								${years.map((y) => `<span class="gantt-grid" style="--x:${pos(y)}%"></span>`).join("")}
-								<span class="gantt-bar ${r.end === null ? "is-current" : ""}" style="--x:${pos(r.start)}%;--w:${pos(end) - pos(r.start)}%;--c:var(--series-${r.kind === "edu" ? 3 : 1})"
-									data-chart-tip="${esc(r.label)} · ${periodLabel(r.start, r.end)}"><span class="gantt-bar-text">${periodLabel(r.start, r.end)}</span></span>
+								<span class="gantt-bar ${state}" style="--x:${pos(s)}%;--w:${pos(end) - pos(s)}%;--c:var(--series-${r.kind === "edu" ? 3 : 1})"
+									data-chart-tip="${esc(r.label)} · ${periodLabel(r)}"><span class="gantt-bar-text">${periodLabel(r)}</span></span>
 							</div>
 						</div>`;
 						})
@@ -475,7 +486,7 @@
 					</div>
 				</div>
 			</div>
-			${srTable("Career timeline", ["Organisation", "Role", "Period"], rows.map((r) => [r.label, r.sub, periodLabel(r.start, r.end)]))}`;
+			${srTable("Career timeline", ["Organisation", "Role", "Period"], rows.map((r) => [r.label, r.sub, periodLabel(r)]))}`;
 	}
 
 	function skillMeter(g) {
@@ -1207,7 +1218,7 @@
 	// ----- Experience -----
 	renderers.experience = (el) => {
 		const summary = [
-			{ label: "Current role", value: currentRole ? currentRole.org : "—", sub: currentRole ? `since ${currentRole.start}` : "" },
+			{ label: "Current role", value: currentRole ? currentRole.org : "—", sub: currentRole ? `since ${startText(currentRole)}` : "" },
 			{ label: "Career since", value: careerStart, sub: `${plural(D.experience.length, "role")} across ${plural(new Set(D.experience.map((e) => e.org)).size, "organisation")}` },
 			{ label: "Education", value: "BS Information Technology", sub: `${D.education[0].school}, ${D.education[0].end}` },
 		];
@@ -1230,7 +1241,7 @@
 								(e) => `
 							<li class="timeline-item ${e.end === null ? "is-current" : ""}">
 								<span class="timeline-dot" aria-hidden="true"></span>
-								<div class="timeline-meta"><span>${periodLabel(e.start, e.end)}</span><span class="pill">${durationLabel(e.start, e.end)}</span>${e.end === null ? '<span class="pill pill-accent">Current</span>' : ""}</div>
+								<div class="timeline-meta"><span>${periodLabel(e)}</span>${durationLabel(e) ? `<span class="pill">${durationLabel(e)}</span>` : ""}${e.end === null ? '<span class="pill pill-accent">Current</span>' : ""}</div>
 								<h3>${esc(e.role)}</h3>
 								<p class="timeline-org">${esc(e.org)}</p>
 								<p>${esc(e.desc)}</p>
@@ -1838,7 +1849,7 @@ A bit about my project: `;
 		{ type: "Actions", title: "Open resume (PDF)", sub: "Opens in a new tab", ic: "file", run: () => window.open(D.profile.resume, "_blank", "noopener") },
 		{ type: "Actions", title: "Toggle light / dark theme", sub: "Appearance", ic: "sun", run: toggleTheme },
 		...D.projects.map((p) => ({ type: "Projects", title: p.title, sub: p.type, keys: p.tags.join(" "), ic: DISCIPLINES[p.discipline].icon, run: () => go(`projects/${p.id}`) })),
-		...D.experience.map((e) => ({ type: "Experience", title: e.role, sub: `${e.org} · ${periodLabel(e.start, e.end)}`, ic: "briefcase", run: () => go("experience") })),
+		...D.experience.map((e) => ({ type: "Experience", title: e.role, sub: `${e.org} · ${periodLabel(e)}`, ic: "briefcase", run: () => go("experience") })),
 		...D.skillGroups.flatMap((g) => g.tags.map((t) => ({ type: "Skills", title: t, sub: g.name, ic: g.icon, run: () => go("skills") }))),
 		...D.tools.map((t) => ({ type: "Skills", title: t.name, sub: `Tool · ${t.group}`, ic: "cpu", run: () => go("skills") })),
 		...D.media.map((m) => ({

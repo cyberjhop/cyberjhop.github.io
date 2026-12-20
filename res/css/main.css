@@ -1385,6 +1385,20 @@ h1:focus {
 	border-radius: 4px 0 0 4px;
 	background: linear-gradient(90deg, var(--c) 80%, color-mix(in srgb, var(--c) 30%, transparent));
 }
+/* Past role with no listed end date: fade out instead of drawing an end. */
+.gantt-bar.is-open-end {
+	border-radius: 4px 0 0 4px;
+	background: linear-gradient(90deg, var(--c) 70%, transparent);
+}
+.gantt-bar.is-narrow {
+	overflow: visible;
+	padding: 0;
+}
+.gantt-bar.is-narrow .gantt-bar-text {
+	position: absolute;
+	right: calc(100% + 6px);
+	color: var(--text-2);
+}
 .gantt-bar-text {
 	font-size: 11px;
 	font-weight: 600;

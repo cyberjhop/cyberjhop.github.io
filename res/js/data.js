@@ -86,14 +86,23 @@ window.PORTFOLIO = {
 		{ name: "Heartbit Official", url: "https://www.youtube.com/@heartbit-official", desc: "Music and creative video uploads.", status: "Not active" },
 	],
 
-	// Source: res/resume/resume.pdf. end: null = present.
+	// Source: res/resume/resume.pdf, plus Golden Host Resort and the Exocoder roles as Jhop stated them (Dec 2026).
+	// end: null = present. No `end` = past role whose end date isn't listed. startMonth: 1-12 (optional).
 	experience: [
 		{
-			org: "Exocoder Inc.",
-			role: "Software Engineer, IT Trainer, Graphic Designer, Video Editor",
-			start: 2023,
+			org: "Golden Host Resort",
+			role: "Social Media Manager",
+			start: 2026,
+			startMonth: 9,
 			end: null,
-			desc: "I manage the company's social media platforms and teach students how to code. My work primarily focuses on developing web applications.",
+			desc: "For Golden Host Resort and Bahi Hut in Sarasota, Florida. I started on September 29, 2026 as video editor and social media manager, moved to a developer role in October, and went back to social media manager in November.",
+			tags: ["Social Media", "Video Editing", "Development"],
+		},
+		{
+			org: "Exocoder Inc.",
+			role: "Mid-level Developer, Graphic Designer, Video Editor, Instructor",
+			start: 2023,
+			desc: "A remote role. Most of my work was developing web applications; I also taught students how to code, made graphics and videos, and managed the company's social media platforms.",
 			tags: ["Development", "Training", "Design", "Video"],
 		},
 		{
@@ -164,6 +173,7 @@ window.PORTFOLIO = {
 	tools: [
 		{ name: "VS Code", group: "Development", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>' },
 		{ name: "Git & GitHub", group: "Development", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>' },
+		{ name: "Godot", group: "Development", icon: '<svg viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#478CBF"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="64" font-weight="bold" fill="#FFF">Gd</text></svg>' },
 		{ name: "Figma", group: "Design", icon: '<svg viewBox="0 0 39 57" fill="none"><path d="M19.5 0H9.75C4.365 0 0 4.365 0 9.75C0 15.135 4.365 19.5 9.75 19.5H19.5V0Z" fill="#F24E1E"/><path d="M19.5 0H29.25C34.635 0 39 4.365 39 9.75C39 15.135 34.635 19.5 29.25 19.5H19.5V0Z" fill="#A259FF"/><path d="M19.5 19.5H9.75C4.365 19.5 0 23.865 0 29.25C0 34.635 4.365 39 9.75 39H19.5V19.5Z" fill="#FF7262"/><path d="M9.75 39C4.365 39 0 43.365 0 48.75C0 54.135 4.365 58.5 9.75 58.5C15.135 58.5 19.5 54.135 19.5 48.75C19.5 43.365 15.135 39 9.75 39Z" fill="#0ACF83"/><path d="M29.25 39C23.865 39 19.5 43.365 19.5 48.75C19.5 54.135 23.865 58.5 29.25 58.5C34.635 58.5 39 54.135 39 48.75C39 43.365 34.635 39 29.25 39Z" fill="#1ABCFE"/></svg>' },
 		{ name: "Photoshop", group: "Design", icon: '<svg viewBox="0 0 128 128"><rect width="128" height="128" rx="24" fill="#001E36"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" font-family="Arial, sans-serif" font-size="72" fill="#31A8FF">Ps</text></svg>' },
 		{ name: "Canva", group: "Design", icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 13.5V19a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.5"/><path d="M12 3v13"/><path d="M8 7l4-4 4 4"/><path d="M8 12H5a2 2 0 0 0-2 2v1"/><path d="M16 12h3a2 2 0 0 1 2 2v1"/></svg>' },
@@ -186,6 +196,7 @@ window.PORTFOLIO = {
 		{ icon: "youtube", title: "YouTube Content Assistance", desc: "Long-form edits, Shorts, thumbnails and upload planning for YouTube channels, so you can keep a steady schedule.", tags: ["Thumbnails", "Content Strategy"] },
 		{ icon: "sparkles", title: "AI Content Creation", desc: "Images and short videos made with AI tools, from text-to-image stills to image-to-video clips, matched to your brand.", tags: ["Text to Image", "Image to Video"] },
 		{ icon: "workflow", title: "Workflow Automation", desc: "Connecting the tools you already use with n8n, Make and Zapier so repetitive work runs itself.", tags: ["n8n", "Make", "Zapier"] },
+		{ icon: "cpu", title: "Game Development", desc: "Game logic, computer opponents, touch controls and asset pipelines for mobile games, built in Godot with GDScript.", tags: ["Godot", "GDScript", "Mobile"] },
 	],
 
 	values: [
@@ -280,6 +291,28 @@ window.PORTFOLIO = {
 			media: { kind: "image", src: "projects/graphic/aicreations.png" },
 			related: { label: "Watch the AI video collection", route: "media", filter: "ai-video" },
 		},
+		{
+			id: "golden-host-social",
+			title: "Golden Host Resort & Bahi Hut Reels",
+			type: "Video Editing · Social Media",
+			discipline: "video",
+			role: "Video editor & social media manager",
+			desc: "Short vertical videos I edit in my current role for two separate brands in Sarasota, Florida: Golden Host Resort and Bahi Hut. Shown here at web size without sound.",
+			tags: ["Short-form Video", "Reels", "Social Media", "Hospitality"],
+			media: { kind: "video", src: "projects/video/golden-host/gh-walk-the-grounds.mp4", poster: "projects/video/posters/gh-walk-the-grounds.jpg" },
+			related: { label: "Watch the reels in the video library", route: "media", filter: "video" },
+		},
+		{
+			id: "mobile-rts",
+			title: "Mobile RTS (in development)",
+			type: "Game Development · Godot",
+			discipline: "dev",
+			role: "Game developer",
+			desc: "A real-time strategy game for phones that I'm building in Godot 4 with GDScript. It is still in development and not released. You build a base, harvest ore and train an army from one of four factions, then fight computer opponents on a 3D battlefield with touch controls. The AI uses the same commands a player would, at three difficulty levels. The game logic is a deterministic fixed-tick simulation kept separate from the visuals and checked by an automated test suite. 3D models come from AI text-to-3D (Meshy) and free CC0 kits, prepared through my own Blender pipeline. Screenshots are from the current build.",
+			tags: ["Godot 4", "GDScript", "Game AI", "Mobile", "Blender"],
+			media: { kind: "image", src: "projects/game/mobile-rts/battle.jpg" },
+			gallery: ["projects/game/mobile-rts/base.jpg", "projects/game/mobile-rts/units.jpg"],
+		},
 	],
 
 	mediaCategories: [
@@ -326,6 +359,10 @@ window.PORTFOLIO = {
 		{ category: "video", format: "Video ad", type: "Video Ads", title: "Video Ad — Vertical 1", kind: "video", src: "projects/video/vertical/1.mp4", poster: "projects/video/posters/vertical-1.jpg" },
 		{ category: "video", format: "Video ad", type: "Video Ads", title: "Video Ad — Vertical 2", kind: "video", src: "projects/video/vertical/2.mp4", poster: "projects/video/posters/vertical-2.jpg" },
 		{ category: "video", format: "Video ad", type: "Video Ads", title: "Video Ad — Vertical 3", kind: "video", src: "projects/video/vertical/3.mp4", poster: "projects/video/posters/vertical-3.jpg" },
+		// Golden Host Resort and Bahi Hut (current role): web-size, muted copies of finished exports.
+		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Golden Host Resort — Walk the Grounds", brand: "Golden Host Resort", kind: "video", src: "projects/video/golden-host/gh-walk-the-grounds.mp4", poster: "projects/video/posters/gh-walk-the-grounds.jpg" },
+		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Golden Host Resort — Mid-Century Charm", brand: "Golden Host Resort", kind: "video", src: "projects/video/golden-host/gh-mid-century-charm.mp4", poster: "projects/video/posters/gh-mid-century-charm.jpg" },
+		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Bahi Hut — Eat. Drink. Stay a While.", brand: "Bahi Hut", kind: "video", src: "projects/video/golden-host/bh-eat-drink-stay.mp4", poster: "projects/video/posters/bh-eat-drink-stay.jpg" },
 
 		// AI video
 		...[
