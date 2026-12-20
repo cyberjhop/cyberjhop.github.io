@@ -102,6 +102,7 @@ window.PORTFOLIO = {
 			org: "Exocoder Inc.",
 			role: "Mid-level Developer, Graphic Designer, Video Editor, Instructor",
 			start: 2023,
+			end: 2026,
 			desc: "A remote role. Most of my work was developing web applications; I also taught students how to code, made graphics and videos, and managed the company's social media platforms.",
 			tags: ["Development", "Training", "Design", "Video"],
 		},
