@@ -303,9 +303,9 @@ window.PORTFOLIO = {
 			role: "Video editor & social media manager",
 			desc: "Short vertical videos I edit in my current role for two separate brands in Sarasota, Florida: Golden Host Resort and Bahi Hut. Shown here at web size without sound.",
 			tags: ["Short-form Video", "Reels", "Social Media", "Hospitality"],
-			media: { kind: "video", src: "projects/video/golden-host/gh-walk-the-grounds.mp4", poster: "projects/video/posters/gh-walk-the-grounds.jpg", title: "Golden Host Resort — Walk the Grounds" },
+			media: { kind: "video", src: "projects/video/golden-host/gh-pool-day.mp4", poster: "projects/video/posters/gh-pool-day.jpg", title: "Golden Host Resort — Pool Day" },
 			more: [
-				"video-golden-host-resort-pool-day",
+				"video-golden-host-resort-walk-the-grounds",
 				"video-golden-host-resort-mid-century-charm",
 				"video-golden-host-resort-room-tour",
 				"video-bahi-hut-eat-drink-stay-a-while",
