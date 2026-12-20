@@ -56,6 +56,8 @@
 		if (seen[id] > 1) id += `-${seen[id]}`;
 		m.id = id;
 	});
+	// Projects list extra pieces from the library by id (`more` in data.js).
+	const mediaById = Object.fromEntries(D.media.map((m) => [m.id, m]));
 
 	const countBy = (list, key) =>
 		list.reduce((acc, item) => {
@@ -652,6 +654,62 @@
 		watch($("#lp-contact", el), "contact");
 	}
 
+	// Hero parallax (desktop with a mouse): the three monitors sit at different depths, the ads monitor nearest.
+	// The pointer shifts them against its movement and scrolling lifts the nearer ones faster. transform only,
+	// one rAF loop that stops when settled; off on reduced motion, touch and screens under 1024px.
+	const HERO_DEPTH = { web: 0.45, video: 0.9, ads: 1.4 };
+	function bindHeroParallax(el) {
+		const stage = $("[data-parallax]", el);
+		const hero = $("#lp-top", el);
+		if (!stage || !hero) return;
+		const layers = $$("[data-depth]", stage).map((n) => ({ n, d: Number(n.getAttribute("data-depth")) }));
+		const wide = window.matchMedia("(min-width: 1024px)");
+		let px = 0;
+		let py = 0;
+		let cx = 0;
+		let cy = 0;
+		let raf = 0;
+		const on = () => !reducedMotion.matches && wide.matches && root.classList.contains("is-landing");
+		const paint = () => {
+			raf = 0;
+			if (!on()) {
+				layers.forEach((l) => (l.n.style.transform = ""));
+				cx = cy = 0;
+				return;
+			}
+			cx += (px - cx) * 0.12;
+			cy += (py - cy) * 0.12;
+			const s = Math.min(window.scrollY, hero.offsetHeight);
+			layers.forEach(({ n, d }) => {
+				n.style.transform = `translate3d(${(-cx * d * 14).toFixed(2)}px, ${(-cy * d * 10 - s * d * 0.06).toFixed(2)}px, 0)`;
+			});
+			if (Math.abs(px - cx) > 0.002 || Math.abs(py - cy) > 0.002) raf = requestAnimationFrame(paint);
+		};
+		const kick = () => {
+			if (!raf) raf = requestAnimationFrame(paint);
+		};
+		hero.addEventListener("pointermove", (e) => {
+			if (e.pointerType !== "mouse") return;
+			const r = hero.getBoundingClientRect();
+			px = ((e.clientX - r.left) / r.width) * 2 - 1;
+			py = ((e.clientY - r.top) / r.height) * 2 - 1;
+			kick();
+		});
+		hero.addEventListener("pointerleave", () => {
+			px = py = 0;
+			kick();
+		});
+		window.addEventListener(
+			"scroll",
+			() => {
+				if (window.scrollY < hero.offsetHeight + 200) kick();
+			},
+			{ passive: true }
+		);
+		wide.addEventListener("change", kick);
+		reducedMotion.addEventListener("change", kick);
+	}
+
 	// Hero multiviewer: one monitor per track (web, ads, video) above the timeline, like an editor's monitor wall.
 	// Each monitor shows the clip on its track at the playhead. On a clip it is live (tally border, clip timecode);
 	// in a gap it holds the last clip, dimmed. Only a live video plays (none on reduced motion or data saver: posters
@@ -992,26 +1050,28 @@
 			</header>
 
 			<section class="lp-hero" id="lp-top" aria-label="Introduction">
-				<div class="lp-wrap">
-					<p class="lp-title">${esc(p.heroTitle)}</p>
-					<div class="lp-hero-row">
-						<p class="lp-lede">${esc(p.tagline)}</p>
-						<div class="lp-hero-act">
-							<div class="lp-cta-row">
-								<a class="btn btn-primary btn-lg" href="#overview" data-scroll="lp-contact">${icon("send")}Start a project</a>
-								<a class="btn btn-secondary btn-lg" href="${esc(p.resume)}" target="_blank" rel="noopener">${icon("file")}View resume<span class="sr-only"> (PDF, opens in a new tab)</span></a>
+				<div class="lp-wrap lp-hero-grid">
+					<div class="lp-hero-copy">
+						<p class="lp-title">${esc(p.heroTitle)}</p>
+						<div class="lp-hero-row">
+							<p class="lp-lede">${esc(p.tagline)}</p>
+							<div class="lp-hero-act">
+								<div class="lp-cta-row">
+									<a class="btn btn-primary btn-lg" href="#overview" data-scroll="lp-contact">${icon("send")}Start a project</a>
+									<a class="btn btn-secondary btn-lg" href="${esc(p.resume)}" target="_blank" rel="noopener">${icon("file")}View resume<span class="sr-only"> (PDF, opens in a new tab)</span></a>
+								</div>
+								<p class="lp-status"><span class="status-dot" aria-hidden="true"></span><span>${esc(p.availability)}. ${esc(p.responseTime)}<br /><span class="lp-facts">${esc(facts.charAt(0).toUpperCase() + facts.slice(1))}.</span></span></p>
 							</div>
-							<p class="lp-status"><span class="status-dot" aria-hidden="true"></span><span>${esc(p.availability)}. ${esc(p.responseTime)}<br /><span class="lp-facts">${esc(facts.charAt(0).toUpperCase() + facts.slice(1))}.</span></span></p>
 						</div>
 					</div>
 
 					<div class="nle-win" data-reel data-duration="${T}">
-						<div class="cams">
+						<div class="cams" data-parallax>
 							${tl.tracks
 								.map((t) => {
 									const own = tl.clips.map((c, i) => ({ ...c, i })).filter((c) => c.track === t.id);
 									return `
-							<a class="cam" data-cam="${t.id}" data-track="${t.id}" href="${esc(own[0].href)}" aria-label="${esc(own[0].title)}, open the project">
+							<a class="cam" data-cam="${t.id}" data-track="${t.id}" data-depth="${HERO_DEPTH[t.id] || 1}" href="${esc(own[0].href)}" aria-label="${esc(own[0].title)}, open the project">
 								<span class="cam-screen">
 									${own.map((c) => `<span class="cam-layer" data-layer="${c.i}">${camMedia(c.media)}</span>`).join("")}
 								</span>
@@ -1162,6 +1222,7 @@
 		bindHoverPlay(el);
 		bindLandingFx(el);
 		bindTimeline(el);
+		bindHeroParallax(el);
 		bindBrief(el);
 	};
 
@@ -1658,10 +1719,35 @@
 		drawerProject = p;
 		if (!wasOpen) drawerReturnFocus = document.activeElement;
 
-		const gallery = (p.gallery || []).map((src, i) => ({ kind: "image", src, title: `${p.title} — image ${i + 2}` }));
+		// Every piece in the project: the main media, library items listed in `more`, then gallery images.
+		// With more than one, a thumbnail strip under the main media swaps what it shows.
+		const pieces = [
+			{ ...p.media, title: p.media.title || p.title },
+			...(p.more || []).map((id) => mediaById[id]).filter(Boolean),
+			...(p.gallery || []).map((src, i) => ({ kind: "image", src, title: `${p.title} — image ${i + 2}` })),
+		];
+		const n = pieces.length;
+		const stripImg = (m) => {
+			const src = m.kind === "image" ? thumbSrc(m.src) : m.poster || (m.driveId ? driveThumb(m.driveId) : "");
+			return src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" />` : "";
+		};
 		$("#drawerEyebrow").textContent = p.type;
 		drawerBody.innerHTML = `
-			<div class="drawer-hero ${p.media.kind === "drive" ? "is-embed" : ""}">${mediaEmbed(p.media, p.title)}</div>
+			<div class="drawer-hero ${p.media.kind === "drive" ? "is-embed" : ""} ${n > 1 ? "has-strip" : ""}" data-drawer-hero>${mediaEmbed(pieces[0], pieces[0].title)}</div>
+			${
+				n > 1
+					? `<div class="drawer-strip-wrap">
+				<ul class="drawer-strip" data-strip aria-label="${n} pieces in this project. Use the arrow keys to move between them.">
+					${pieces
+						.map(
+							(m, i) => `<li><button type="button" class="strip-thumb" data-piece="${i}" aria-pressed="${i === 0}" aria-label="Show ${esc(m.title)}, ${i + 1} of ${n}" ${i ? 'tabindex="-1"' : ""}>${stripImg(m)}${m.kind === "image" ? "" : `<span class="strip-play" aria-hidden="true">${icon("play", "icon-sm")}</span>`}</button></li>`
+						)
+						.join("")}
+				</ul>
+				<p class="strip-cap" aria-live="polite"><span class="strip-pos" data-piece-pos>1 / ${n}</span><span data-piece-title>${esc(pieces[0].title)}</span></p>
+			</div>`
+					: ""
+			}
 			<div class="drawer-content">
 				${badge(p.discipline)}
 				<h2 id="drawerTitle">${esc(p.title)}</h2>
@@ -1673,12 +1759,6 @@
 				</dl>
 				<h3 class="subhead">Tags &amp; tools</h3>
 				${chips(p.tags)}
-				${
-					gallery.length
-						? `<h3 class="subhead">Gallery <span class="muted">${gallery.length}</span></h3>
-					<ul class="gallery">${gallery.map((g, i) => `<li><button data-gallery-index="${i}" aria-label="View ${esc(g.title)}">${lazyImg(g.src, "")}</button></li>`).join("")}</ul>`
-						: ""
-				}
 				${
 					p.showChannels
 						? `<h3 class="subhead">Channels</h3><ul class="link-list">${D.channels
@@ -1713,8 +1793,41 @@ A bit about my project: `;
 			});
 		});
 
-		$("[data-hero-zoom]", drawerBody)?.addEventListener("click", () => openLightbox([{ ...p.media, title: p.title }, ...gallery], 0));
-		$$("[data-gallery-index]", drawerBody).forEach((b) => b.addEventListener("click", () => openLightbox(gallery, Number(b.getAttribute("data-gallery-index")))));
+		const heroEl = $("[data-drawer-hero]", drawerBody);
+		let shown = 0;
+		heroEl.addEventListener("click", (e) => {
+			if (e.target.closest("[data-hero-zoom]")) openLightbox(pieces, shown);
+		});
+		const strip = $("[data-strip]", drawerBody);
+		if (strip) {
+			const thumbs = $$("[data-piece]", strip);
+			const show = (i) => {
+				if (i === shown) return;
+				shown = i;
+				const m = pieces[i];
+				heroEl.classList.toggle("is-embed", m.kind === "drive");
+				heroEl.innerHTML = mediaEmbed(m, m.title);
+				thumbs.forEach((b, k) => {
+					b.setAttribute("aria-pressed", String(k === i));
+					b.tabIndex = k === i ? 0 : -1;
+				});
+				$("[data-piece-pos]", drawerBody).textContent = `${i + 1} / ${n}`;
+				$("[data-piece-title]", drawerBody).textContent = m.title;
+				thumbs[i].scrollIntoView({ block: "nearest", inline: "nearest", behavior: reducedMotion.matches ? "auto" : "smooth" });
+			};
+			thumbs.forEach((b, i) => b.addEventListener("click", () => show(i)));
+			// One tab stop for the strip; arrow keys, Home and End move through it (and show the piece).
+			strip.addEventListener("keydown", (e) => {
+				const i = thumbs.indexOf(document.activeElement);
+				if (i < 0) return;
+				const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: n - 1 }[e.key];
+				if (to === undefined) return;
+				e.preventDefault();
+				const next = (to + n) % n;
+				show(next);
+				thumbs[next].focus({ preventScroll: true });
+			});
+		}
 
 		const list = projectState.list.length ? projectState.list : D.projects;
 		const idx = list.indexOf(p);

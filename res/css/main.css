@@ -2282,6 +2282,118 @@ a.kpi:hover {
 	width: 100%;
 	cursor: zoom-in;
 }
+/* With a thumbnail strip the hero keeps one height, so swapping a wide image for a tall reel doesn't jump. */
+.drawer-hero.has-strip {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	height: 380px;
+	border-bottom: 0;
+}
+.drawer-hero.has-strip > :is(video, iframe, .drawer-hero-btn) {
+	max-height: 100%;
+}
+.drawer-hero.has-strip .drawer-hero-btn img {
+	max-height: 380px;
+}
+.drawer-strip-wrap {
+	padding: 10px 24px 0;
+	border-bottom: 1px solid var(--border);
+	background: var(--surface-2);
+}
+.drawer-strip {
+	display: flex;
+	gap: 8px;
+	padding: 2px 2px 10px;
+	overflow-x: auto;
+	scroll-snap-type: x proximity;
+	scrollbar-width: thin;
+}
+.drawer-strip li {
+	flex: none;
+	scroll-snap-align: start;
+}
+.strip-thumb {
+	position: relative;
+	display: block;
+	width: 76px;
+	height: 56px;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface-3);
+	cursor: pointer;
+	opacity: 0.72;
+	transition: opacity var(--t), border-color var(--t);
+}
+.strip-thumb img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.strip-thumb:hover {
+	opacity: 1;
+}
+.strip-thumb[aria-pressed="true"] {
+	opacity: 1;
+	border-color: var(--accent);
+	box-shadow: inset 0 0 0 1px var(--accent);
+}
+.strip-thumb:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+.strip-play {
+	position: absolute;
+	left: 5px;
+	bottom: 5px;
+	display: grid;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+	border-radius: 4px;
+	background: rgba(0, 0, 0, 0.65);
+	color: #fff;
+}
+.strip-play .icon {
+	width: 10px;
+	height: 10px;
+}
+.strip-cap {
+	display: flex;
+	gap: 10px;
+	min-width: 0;
+	padding: 0 2px 10px;
+	font-size: 12px;
+	color: var(--text-2);
+}
+.strip-cap span:last-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.strip-pos {
+	flex: none;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-3);
+}
+@media (max-width: 767px) {
+	.drawer-hero.has-strip {
+		height: 300px;
+	}
+	.drawer-hero.has-strip .drawer-hero-btn img {
+		max-height: 300px;
+	}
+	.drawer-strip-wrap {
+		padding: 8px 16px 0;
+	}
+	.strip-thumb {
+		width: 64px;
+		height: 48px;
+	}
+}
 .zoom-hint {
 	position: absolute;
 	right: 12px;
@@ -2339,30 +2451,6 @@ a.kpi:hover {
 	font-size: 13px;
 	font-weight: 600;
 	color: var(--text-2);
-}
-.gallery {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-	gap: 8px;
-}
-.gallery button {
-	display: block;
-	width: 100%;
-	aspect-ratio: 1;
-	overflow: hidden;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-sm);
-	background: var(--surface-3);
-	cursor: zoom-in;
-}
-.gallery img {
-	width: 100%;
-	height: 100%;
-	object-fit: cover;
-	transition: transform 300ms var(--ease);
-}
-.gallery button:hover img {
-	transform: scale(1.05);
 }
 
 /* Lightbox */
@@ -3472,6 +3560,78 @@ a.kpi:hover {
 	background: var(--accent);
 	color: var(--ink);
 	font: 600 11px var(--lp-mono);
+}
+
+/* Desktop hero: copy on the left; on the right the monitors as an overlapping stack at three depths (the
+   parallax is bindHeroParallax in main.js) and the timeline in its own dark panel under them. Below 1024px
+   the stacked layout above applies unchanged. */
+@media (min-width: 1024px) {
+	.lp-hero-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+		gap: clamp(32px, 4vw, 64px);
+		align-items: center;
+	}
+	.lp-hero-grid .lp-title {
+		font-size: clamp(38px, 3.7vw, 60px);
+	}
+	.lp-hero-grid .lp-hero-row {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 22px;
+		margin-top: 22px;
+	}
+	/* On short screens the stack narrows so monitors and timeline fit under the header (stack ≈ 0.725 × width). */
+	.lp-hero-grid .nle-win {
+		justify-self: end;
+		width: 100%;
+		max-width: calc((100vh - 290px) * 1.38);
+		margin-top: 0;
+		padding: 0;
+		border: 0;
+		background: none;
+	}
+	.lp-hero-grid .cams {
+		display: block;
+		position: relative;
+		aspect-ratio: 1.38;
+	}
+	.lp-hero-grid .cam {
+		position: absolute;
+		will-change: transform;
+	}
+	.lp-hero-grid .cam-screen {
+		box-shadow: var(--shadow-lg);
+	}
+	.lp-hero-grid .cam[data-cam="web"] {
+		--ar: 1.45;
+		left: 0;
+		top: 0;
+		width: 68%;
+		z-index: 1;
+	}
+	.lp-hero-grid .cam[data-cam="video"] {
+		--ar: 0.8;
+		left: 64%;
+		top: 5%;
+		width: 36%;
+		z-index: 2;
+	}
+	.lp-hero-grid .cam[data-cam="ads"] {
+		--ar: 1;
+		left: 30%;
+		top: 49%;
+		width: 35%;
+		z-index: 3;
+	}
+	.lp-hero-grid .nle-win .tl {
+		--lane: 30px;
+		--ruler: 24px;
+		margin-top: 14px;
+		padding: 8px 12px 12px;
+		border: 1px solid var(--nle-line);
+		border-radius: 8px;
+		background: var(--nle);
+	}
 }
 
 /* Work: editorial grid, captions instead of card boxes */

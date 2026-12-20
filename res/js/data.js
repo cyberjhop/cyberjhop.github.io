@@ -36,7 +36,7 @@ window.PORTFOLIO = {
 			clips: [
 				{ track: "video", title: "Wolvyx video ads", start: 0, len: 8, href: "#projects/wolvyx", media: { kind: "video", src: "projects/video/hero-reel.mp4", poster: "projects/video/posters/wolvyx.jpg" } },
 				{ track: "web", title: "BagCraft landing page", start: 2, len: 9, href: "#projects/landing-pages", media: { kind: "image", src: "projects/landing-page/2.png" } },
-				{ track: "ads", title: "Product showcase ads", start: 5, len: 8, href: "#projects/product-showcase", media: { kind: "image", src: "projects/graphic/product showcase/2.png" } },
+				{ track: "ads", title: "Hydro-Tank ad", start: 5, len: 8, href: "#projects/product-showcase", media: { kind: "image", src: "projects/graphic/meta ads 1.1/hydrotank.png" } },
 				{ track: "video", title: "Crowned Tools", start: 9, len: 8, href: "#media/video", media: { kind: "video", src: "projects/video/hero-reel-2.mp4", poster: "projects/video/posters/hero-reel-2.jpg" } },
 				{ track: "ads", title: "AI content", start: 13, len: 8, href: "#projects/ai-content", media: { kind: "image", src: "projects/graphic/aicreations.png" } },
 				{ track: "web", title: "Health landing page", start: 14, len: 9, href: "#projects/landing-pages", media: { kind: "image", src: "projects/landing-page/5.png" } },
@@ -215,6 +215,7 @@ window.PORTFOLIO = {
 	],
 
 	// discipline: dev | design | video | ai
+	// more: library media ids ("<category>-<slugified title>") shown after `media` in the panel's thumbnail strip.
 	projects: [
 		{
 			id: "kabugnaan-festival",
@@ -246,6 +247,7 @@ window.PORTFOLIO = {
 			desc: "Meta ad creatives and product showcases for e-commerce brands, each built around one offer. Most were made as spec work and design tests.",
 			tags: ["Meta Ads", "Product Showcase", "E-commerce"],
 			media: { kind: "image", src: "projects/graphic/product showcase/2.png" },
+			more: ["graphic-hydrotank", "graphic-hydrotank-master-dust-control", "graphic-bogo-50-off", "graphic-shoe", "graphic-lipstick", "graphic-hoodie", "graphic-t-shirt", "graphic-limited-offer"],
 			gallery: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((n) => `projects/graphic/product showcase/${n}.png`),
 			related: { label: "Browse all graphic design work", route: "media", filter: "graphic" },
 		},
@@ -258,6 +260,7 @@ window.PORTFOLIO = {
 			desc: "Edits, Shorts and thumbnails for YouTube channels, including two channels I ran myself: anime edits and music uploads.",
 			tags: ["Long Form", "Shorts & Reels", "Thumbnails", "Content Strategy"],
 			media: { kind: "image", src: "projects/graphic/vsanimezone.png" },
+			more: ["video-yt-shorts-reels", "video-long-form-video"],
 			showChannels: true,
 		},
 		{
@@ -289,6 +292,7 @@ window.PORTFOLIO = {
 			desc: "Stills and short clips made with AI tools such as Gemini and ChatGPT, from text-to-image visuals to image-to-video animation.",
 			tags: ["Image to Video", "Text to Image", "Gemini", "ChatGPT"],
 			media: { kind: "image", src: "projects/graphic/aicreations.png" },
+			more: ["ai-video-ai-generated-video-1", "ai-video-ai-generated-video-2", "ai-video-ai-generated-video-3", "ai-video-ai-generated-video-4"],
 			related: { label: "Watch the AI video collection", route: "media", filter: "ai-video" },
 		},
 		{
@@ -299,7 +303,14 @@ window.PORTFOLIO = {
 			role: "Video editor & social media manager",
 			desc: "Short vertical videos I edit in my current role for two separate brands in Sarasota, Florida: Golden Host Resort and Bahi Hut. Shown here at web size without sound.",
 			tags: ["Short-form Video", "Reels", "Social Media", "Hospitality"],
-			media: { kind: "video", src: "projects/video/golden-host/gh-walk-the-grounds.mp4", poster: "projects/video/posters/gh-walk-the-grounds.jpg" },
+			media: { kind: "video", src: "projects/video/golden-host/gh-walk-the-grounds.mp4", poster: "projects/video/posters/gh-walk-the-grounds.jpg", title: "Golden Host Resort — Walk the Grounds" },
+			more: [
+				"video-golden-host-resort-pool-day",
+				"video-golden-host-resort-mid-century-charm",
+				"video-golden-host-resort-room-tour",
+				"video-bahi-hut-eat-drink-stay-a-while",
+				"video-bahi-hut-before-the-doors-open",
+			],
 			related: { label: "Watch the reels in the video library", route: "media", filter: "video" },
 		},
 		{
@@ -363,6 +374,9 @@ window.PORTFOLIO = {
 		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Golden Host Resort — Walk the Grounds", brand: "Golden Host Resort", kind: "video", src: "projects/video/golden-host/gh-walk-the-grounds.mp4", poster: "projects/video/posters/gh-walk-the-grounds.jpg" },
 		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Golden Host Resort — Mid-Century Charm", brand: "Golden Host Resort", kind: "video", src: "projects/video/golden-host/gh-mid-century-charm.mp4", poster: "projects/video/posters/gh-mid-century-charm.jpg" },
 		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Bahi Hut — Eat. Drink. Stay a While.", brand: "Bahi Hut", kind: "video", src: "projects/video/golden-host/bh-eat-drink-stay.mp4", poster: "projects/video/posters/bh-eat-drink-stay.jpg" },
+		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Golden Host Resort — Pool Day", brand: "Golden Host Resort", kind: "video", src: "projects/video/golden-host/gh-pool-day.mp4", poster: "projects/video/posters/gh-pool-day.jpg" },
+		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Golden Host Resort — Room Tour", brand: "Golden Host Resort", kind: "video", src: "projects/video/golden-host/gh-room-tour.mp4", poster: "projects/video/posters/gh-room-tour.jpg" },
+		{ category: "video", format: "Shorts / Reels", type: "Social Reels", title: "Bahi Hut — Before the Doors Open", brand: "Bahi Hut", kind: "video", src: "projects/video/golden-host/bh-before-the-doors-open.mp4", poster: "projects/video/posters/bh-before-the-doors-open.jpg" },
 
 		// AI video
 		...[
