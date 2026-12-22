@@ -3215,6 +3215,7 @@ a.kpi:hover {
    a monitor per track over the timeline that drives them. */
 .lp-hero {
 	padding: clamp(24px, 3vw, 40px) 0 clamp(48px, 6vw, 88px);
+	overflow-x: clip; /* tilted card corners can never cause a sideways scroll */
 }
 .lp-title {
 	max-width: 30ch;
@@ -3262,39 +3263,62 @@ a.kpi:hover {
 	color: var(--text-3);
 }
 
-/* Editor window */
+/* Hero media: the monitors as a stack of overlapping, tilted cards (back to front: web, ads, video, the front
+   card the largest), with the timeline that drives them in its own panel underneath. Cards are placed in % of
+   the stack box. The tilt (`rotate`) and the hover lift (`translate`, `scale`) are individual transform
+   properties, so they compose with the parallax, which only writes `transform` (bindHeroParallax in main.js). */
 .nle-win {
-	margin-top: clamp(22px, 2.4vw, 28px);
-	padding: 12px;
-	border: 1px solid var(--nle-line);
-	border-radius: 8px;
-	background: var(--nle);
+	margin-top: clamp(28px, 4vw, 40px);
 	color: var(--nle-text);
 }
-
-/* Monitors: equal height, each as wide as its work's shape (flex-grow = aspect ratio) */
 .cams {
-	display: flex;
-	gap: 10px;
+	position: relative;
+	aspect-ratio: 1.38;
 }
 .cam {
-	--ar: 1.3333;
-	flex: var(--ar) 1 0;
-	min-width: 0;
-	position: relative;
+	--ar: 1.45;
+	position: absolute;
 	display: block;
-	border-radius: 4px;
+	overflow: hidden;
+	border-radius: 14px;
 	color: #fff;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18), var(--shadow-lg);
+	transition: translate 280ms var(--ease), scale 280ms var(--ease);
+}
+.cam[data-cam="web"] {
+	left: 2%;
+	top: 6%;
+	width: 55%;
+	z-index: 1;
+	rotate: -7deg;
+}
+.cam[data-cam="ads"] {
+	--ar: 1;
+	left: 63%;
+	top: 2%;
+	width: 34%;
+	z-index: 2;
+	rotate: 7deg;
 }
 .cam[data-cam="video"] {
 	--ar: 0.8;
+	left: 31%;
+	top: 22%;
+	width: 42%;
+	z-index: 3;
+	rotate: -2.5deg;
+}
+.cam:hover,
+.cam:focus-visible {
+	translate: 0 -8px;
+	scale: 1.025;
 }
 .cam-screen {
 	position: relative;
 	display: block;
 	aspect-ratio: var(--ar);
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: inherit;
 	background: #000;
 }
 .cam-layer {
@@ -3327,19 +3351,15 @@ a.kpi:hover {
 .cam-screen {
 	transition: filter 260ms var(--ease);
 }
-/* Tally light: a monitor whose track has a clip under the playhead is on air */
+/* A thin light edge keeps dark cards apart where they overlap. On air shows as full brightness plus the
+   timecode (the off-air dimming above); the tally ring of the old monitor wall is gone. */
 .cam::after {
 	content: "";
 	position: absolute;
 	inset: 0;
-	border: 2px solid var(--accent);
-	border-radius: 4px;
-	opacity: 0;
+	border: 1px solid rgba(255, 255, 255, 0.14);
+	border-radius: inherit;
 	pointer-events: none;
-	transition: opacity 200ms var(--ease);
-}
-.cam.is-live::after {
-	opacity: 1;
 }
 .cam-hud {
 	position: absolute;
@@ -3347,7 +3367,7 @@ a.kpi:hover {
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
-	padding: 10px 12px 24px;
+	padding: 12px 14px 24px;
 	background: linear-gradient(rgba(0, 0, 0, 0.55), transparent);
 	font-size: 12px;
 	font-weight: 600;
@@ -3375,9 +3395,14 @@ a.kpi:hover {
 	justify-content: space-between;
 	align-items: flex-end;
 	gap: 10px;
-	padding: 32px 12px 11px;
+	padding: 32px 14px 13px;
 	background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
 	pointer-events: none;
+}
+/* The ads card sits right of the front card, which covers its lower left: its title goes on the right */
+.cam[data-cam="ads"] .cam-cap {
+	flex-direction: row-reverse;
+	text-align: right;
 }
 .cam-cap strong {
 	min-width: 0;
@@ -3400,17 +3425,14 @@ a.kpi:hover {
 	opacity: 1;
 }
 .cam:focus-visible {
-	outline: 2px solid #fff;
+	z-index: 4;
+	outline: 2px solid var(--focus);
 	outline-offset: 3px;
 }
 
-/* The timeline sits inside the window, under its monitors */
+/* The timeline in its own dark panel under the cards */
 .nle-win .tl {
-	margin-top: 12px;
-	padding: 4px 2px 0;
-	border: 0;
-	border-radius: 0;
-	background: none;
+	margin-top: clamp(18px, 2vw, 24px);
 }
 
 /* Timeline */
@@ -3562,9 +3584,8 @@ a.kpi:hover {
 	font: 600 11px var(--lp-mono);
 }
 
-/* Desktop hero: copy on the left; on the right the monitors as an overlapping stack at three depths (the
-   parallax is bindHeroParallax in main.js) and the timeline in its own dark panel under them. Below 1024px
-   the stacked layout above applies unchanged. */
+/* Desktop hero: copy on the left; on the right the card stack at three depths (the parallax is
+   bindHeroParallax in main.js) and the timeline panel under it. Below 1024px the stack sits under the copy. */
 @media (min-width: 1024px) {
 	.lp-hero-grid {
 		display: grid;
@@ -3580,57 +3601,22 @@ a.kpi:hover {
 		gap: 22px;
 		margin-top: 22px;
 	}
-	/* On short screens the stack narrows so monitors and timeline fit under the header (stack ≈ 0.725 × width). */
+	/* On short screens the stack narrows so cards and timeline fit under the header (stack ≈ 0.725 × width). */
 	.lp-hero-grid .nle-win {
 		justify-self: end;
 		width: 100%;
-		max-width: calc((100vh - 290px) * 1.38);
+		max-width: calc((100vh - 300px) * 1.38);
 		margin-top: 0;
-		padding: 0;
-		border: 0;
-		background: none;
-	}
-	.lp-hero-grid .cams {
-		display: block;
-		position: relative;
-		aspect-ratio: 1.38;
 	}
 	.lp-hero-grid .cam {
-		position: absolute;
 		will-change: transform;
-	}
-	.lp-hero-grid .cam-screen {
-		box-shadow: var(--shadow-lg);
-	}
-	.lp-hero-grid .cam[data-cam="web"] {
-		--ar: 1.45;
-		left: 0;
-		top: 0;
-		width: 68%;
-		z-index: 1;
-	}
-	.lp-hero-grid .cam[data-cam="video"] {
-		--ar: 0.8;
-		left: 64%;
-		top: 5%;
-		width: 36%;
-		z-index: 2;
-	}
-	.lp-hero-grid .cam[data-cam="ads"] {
-		--ar: 1;
-		left: 30%;
-		top: 49%;
-		width: 35%;
-		z-index: 3;
 	}
 	.lp-hero-grid .nle-win .tl {
 		--lane: 30px;
 		--ruler: 24px;
 		margin-top: 14px;
 		padding: 8px 12px 12px;
-		border: 1px solid var(--nle-line);
 		border-radius: 8px;
-		background: var(--nle);
 	}
 }
 
@@ -4014,6 +4000,11 @@ a.kpi:hover {
 		grid-template-columns: minmax(0, 1fr);
 		align-items: start;
 	}
+	/* Under the copy the stack keeps a modest size; the timeline below stays full width. */
+	.cams {
+		max-width: 640px;
+		margin-inline: auto;
+	}
 	.lp-why-grid,
 	.lp-contact-grid,
 	.lp-brief,
@@ -4077,28 +4068,25 @@ a.kpi:hover {
 	.lp-wrap {
 		padding: 0 16px;
 	}
-	.nle-win {
-		padding: 8px;
-	}
+	/* Phones: a taller stack so the cards stay readable at ~360px; same order and tilt, smaller corners. */
 	.cams {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-		grid-template-areas: "web video" "ads video";
-		gap: 6px;
+		aspect-ratio: 1.2;
+	}
+	.cam {
+		border-radius: 10px;
 	}
 	.cam[data-cam="web"] {
-		grid-area: web;
+		top: 5%;
+		width: 58%;
 	}
 	.cam[data-cam="ads"] {
-		grid-area: ads;
+		left: 63%;
+		width: 35%;
 	}
 	.cam[data-cam="video"] {
-		grid-area: video;
-		display: flex;
-	}
-	.cam[data-cam="video"] .cam-screen {
-		flex: 1;
-		aspect-ratio: auto;
+		left: 25%;
+		top: 27%;
+		width: 45%;
 	}
 	.cam-hud {
 		padding: 6px 8px 16px;
@@ -4191,6 +4179,12 @@ a.kpi:hover {
 @media (prefers-reduced-motion: reduce) {
 	.tl-clip {
 		animation: none;
+	}
+	/* Cards keep their tilt but stay put: no hover lift (the parallax is off in main.js) */
+	.cam:hover,
+	.cam:focus-visible {
+		translate: none;
+		scale: none;
 	}
 	.lp-sticky-cta,
 	.work-media :is(img, video) {

@@ -654,10 +654,11 @@
 		watch($("#lp-contact", el), "contact");
 	}
 
-	// Hero parallax (desktop with a mouse): the three monitors sit at different depths, the ads monitor nearest.
-	// The pointer shifts them against its movement and scrolling lifts the nearer ones faster. transform only,
-	// one rAF loop that stops when settled; off on reduced motion, touch and screens under 1024px.
-	const HERO_DEPTH = { web: 0.45, video: 0.9, ads: 1.4 };
+	// Hero parallax (desktop with a mouse): the three cards of the stack sit at different depths, the front
+	// (video) card nearest. The pointer shifts them against its movement and scrolling lifts the nearer ones
+	// faster. `transform` only (the CSS tilt and hover lift use `rotate`/`translate`, so they compose); one rAF
+	// loop that stops when settled; off on reduced motion, touch and screens under 1024px.
+	const HERO_DEPTH = { web: 0.45, ads: 0.9, video: 1.4 };
 	function bindHeroParallax(el) {
 		const stage = $("[data-parallax]", el);
 		const hero = $("#lp-top", el);
@@ -999,7 +1000,7 @@
 			.map((s) => `${s.value} ${s.label.toLowerCase()}`)
 			.join(", ");
 		const clipImg = (m) => new URL(m.kind === "video" ? m.poster : thumbSrc(m.src), document.baseURI).href;
-		// A monitor shows work at its own shape: video fills the frame, stills sit whole over a blurred copy of themselves.
+		// A card shows work at its own shape: video fills the frame, stills sit whole over a blurred copy of themselves.
 		const camMedia = (m) =>
 			m.kind === "video"
 				? `<video data-hero-video src="${esc(m.src)}" poster="${esc(m.poster)}" muted loop playsinline preload="none" tabindex="-1"></video>`
